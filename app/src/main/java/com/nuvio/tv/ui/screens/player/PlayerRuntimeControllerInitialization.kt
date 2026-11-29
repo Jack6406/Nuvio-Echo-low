@@ -1364,7 +1364,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     rebufferTotalMs = rebufferTotalMs
                                 )
                                 scope.launch(Dispatchers.IO) {
-                                    val statsLabel = runCatching { mediaSourceFactory.vodCacheStatsLabel(context) }.getOrNull()
+                                    val statsLabel = runCatching { mediaSourceFactory.vodCacheStatsLabel(context) }.getOrNull() ?: baseDiagnostics.vodCacheStats
                                     val endDiagnostics = baseDiagnostics.copy(vodCacheStats = statsLabel)
                                     currentDiagnostics = endDiagnostics
                                     lastPlaybackDiagnosticsForReport = endDiagnostics

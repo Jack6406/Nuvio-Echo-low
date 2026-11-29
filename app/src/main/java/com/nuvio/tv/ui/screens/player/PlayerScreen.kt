@@ -2045,7 +2045,7 @@ private fun PlayerScreenContent(
         if (showCastOverlay) {
             PlayerCastBottomStrip(
                 castMembers = uiState.castMembers,
-                accentColor = rememberPlayerAccentColor(uiState.backdrop ?: uiState.poster),
+                accentColor = rememberPlayerAccentColor(uiState.backdrop),
                 onDismiss = {
                     showCastOverlay = false
                     if (castPausedPlayback && !uiState.isPlaying) {
@@ -2058,7 +2058,7 @@ private fun PlayerScreenContent(
 
         if (showPlayerOptionsMenu) {
             PlayerOptionsSheet(
-                accentColor = rememberPlayerAccentColor(uiState.backdrop ?: uiState.poster),
+                accentColor = rememberPlayerAccentColor(uiState.backdrop),
                 visualEnhancerActive = visualEnhancerMode != VisualEnhancerMode.ORIGINAL,
                 hasChapters = uiState.chapters.isNotEmpty(),
                 onAspectRatio = {
