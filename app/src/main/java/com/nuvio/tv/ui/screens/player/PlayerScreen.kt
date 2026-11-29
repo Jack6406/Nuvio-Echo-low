@@ -75,6 +75,16 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.lazy.LazyRow
+import coil3.request.crossfade
+import coil3.request.allowRgb565
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -249,6 +259,9 @@ private fun PlayerScreenContent(
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
     var showVisualEnhancerOverlay by remember { mutableStateOf(false) }
     var showChaptersDialog by remember { mutableStateOf(false) }
+    var showCastOverlay by remember { mutableStateOf(false) }
+    var castPausedPlayback by remember { mutableStateOf(false) }
+    var showPlayerOptionsMenu by remember { mutableStateOf(false) }
     var visualEnhancerMode by remember(context) { mutableStateOf(VisualEnhancerPreferences.getInitialMode(context)) }
     var visualEnhancerPreviewMode by remember { mutableStateOf<VisualEnhancerMode?>(null) }
     var visualEnhancerApplyToAll by remember(context) { mutableStateOf(VisualEnhancerPreferences.isApplyToAll(context)) }
@@ -402,6 +415,16 @@ private fun PlayerScreenContent(
             exitPlayerFromError()
         } else if (uiState.showAudioOverlay || uiState.showQualityOverlay || uiState.showSubtitleOverlay) {
             viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
+        } else if (showPlayerOptionsMenu) {
+            showPlayerOptionsMenu = false
+        } else if (showChaptersDialog) {
+            showChaptersDialog = false
+        } else if (showCastOverlay) {
+            showCastOverlay = false
+            if (castPausedPlayback && !uiState.isPlaying) {
+                viewModel.onEvent(PlayerEvent.OnPlayPause)
+            }
+            castPausedPlayback = false
         } else if (showVisualEnhancerOverlay) {
             visualEnhancerPreviewMode = null
             showVisualEnhancerOverlay = false
@@ -913,7 +936,7 @@ private fun PlayerScreenContent(
                         uiState.showAudioOverlay || uiState.showQualityOverlay || uiState.showSubtitleOverlay ||
                         uiState.showSubtitleStylePanel || uiState.showSpeedDialog ||
                         uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog ||
-                        uiState.showMoreDialog || uiState.showStreamInfoOverlay || showVisualEnhancerOverlay ||
+                        uiState.showMoreDialog || uiState.showStreamInfoOverlay || showVisualEnhancerOverlay || showCastOverlay || showPlayerOptionsMenu || showChaptersDialog ||
                         shouldConfirmNextEpisodeOnEnd ||
                         uiState.postPlayMode is PostPlayMode.StillWatching ||
                         postPlayRecommendationState.isVisible ||
@@ -1613,14 +1636,17 @@ private fun PlayerScreenContent(
                     viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
                     showChaptersDialog = true
                 },
-                onOpenDetails = onOpenCurrentDetails?.let { openDetails ->
-                    {
-                        if (uiState.isPlaying) {
-                            viewModel.onEvent(PlayerEvent.OnPlayPause)
-                        }
-                        viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
-                        openDetails()
+                onShowCast = {
+                    castPausedPlayback = uiState.isPlaying
+                    if (uiState.isPlaying) {
+                        viewModel.onEvent(PlayerEvent.OnPlayPause)
                     }
+                    viewModel.hideControls()
+                    showCastOverlay = true
+                },
+                onShowPlayerOptions = {
+                    viewModel.hideControls()
+                    showPlayerOptionsMenu = true
                 },
                 onShowStreamInfo = {
                     restoreStreamInfoFocus = true
@@ -2013,6 +2039,50 @@ private fun PlayerScreenContent(
                 currentSpeed = uiState.playbackSpeed,
                 onSpeedSelected = { viewModel.onEvent(PlayerEvent.OnSetPlaybackSpeed(it)) },
                 onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) }
+            )
+        }
+
+        if (showCastOverlay) {
+            PlayerCastBottomStrip(
+                castMembers = uiState.castMembers,
+                accentColor = rememberPlayerAccentColor(uiState.backdrop ?: uiState.poster),
+                onDismiss = {
+                    showCastOverlay = false
+                    if (castPausedPlayback && !uiState.isPlaying) {
+                        viewModel.onEvent(PlayerEvent.OnPlayPause)
+                    }
+                    castPausedPlayback = false
+                }
+            )
+        }
+
+        if (showPlayerOptionsMenu) {
+            PlayerOptionsSheet(
+                accentColor = rememberPlayerAccentColor(uiState.backdrop ?: uiState.poster),
+                visualEnhancerActive = visualEnhancerMode != VisualEnhancerMode.ORIGINAL,
+                hasChapters = uiState.chapters.isNotEmpty(),
+                onAspectRatio = {
+                    showPlayerOptionsMenu = false
+                    viewModel.onEvent(PlayerEvent.OnToggleAspectRatio)
+                },
+                onSources = {
+                    showPlayerOptionsMenu = false
+                    viewModel.onEvent(PlayerEvent.OnShowSourcesPanel)
+                },
+                onVisualEnhancer = {
+                    showPlayerOptionsMenu = false
+                    showVisualEnhancerOverlay = true
+                },
+                onChapters = {
+                    showPlayerOptionsMenu = false
+                    showChaptersDialog = true
+                },
+                onStreamInfo = {
+                    showPlayerOptionsMenu = false
+                    restoreStreamInfoFocus = true
+                    viewModel.onEvent(PlayerEvent.OnShowStreamInfo)
+                },
+                onDismiss = { showPlayerOptionsMenu = false }
             )
         }
 
@@ -2476,7 +2546,8 @@ private fun PlayerControlsOverlay(
     onToggleMoreActions: () -> Unit,
     onOpenInExternalPlayer: () -> Unit,
     onShowChapters: () -> Unit = {},
-    onOpenDetails: (() -> Unit)? = null,
+    onShowCast: () -> Unit = {},
+    onShowPlayerOptions: () -> Unit = {},
     onShowStreamInfo: () -> Unit,
     onShowVisualEnhancer: () -> Unit = {},
     visualEnhancerActive: Boolean = false,
@@ -2667,30 +2738,7 @@ private fun PlayerControlsOverlay(
                         onFocused = onResetHideTimer
                     )
 
-                    // 4. Aspect Ratio / Screen Fit (screen frame with corner brackets icon)
-                    NuvioLegacyCircleIconButton(
-                        icon = Icons.Default.AspectRatio,
-                        iconPainter = customAspectPainter,
-                        contentDescription = stringResource(R.string.cd_aspect_ratio),
-                        accentColor = playerAccentColor,
-                        onClick = onToggleAspectRatio,
-                        upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
-                    )
-
-                    // 5. Sources / Streams (stacked diamond layers icon)
-                    NuvioLegacyCircleIconButton(
-                        icon = androidx.compose.material.icons.Icons.Default.Layers,
-                        contentDescription = stringResource(R.string.cd_sources),
-                        accentColor = playerAccentColor,
-                        onClick = onShowSourcesPanel,
-                        upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
-                    )
-
-                    // 6. Episodes selector (shown only when playing TV series or anime; omitted on movies)
+                    // 4. Episodes selector (shown only when playing TV series or anime; omitted on movies)
                     val isSeriesOrAnime = hasEpisodeContext ||
                         uiState.episodesAll.isNotEmpty() ||
                         uiState.contentType.equals("series", ignoreCase = true) ||
@@ -2721,16 +2769,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    NuvioLegacyCircleIconButton(
-                        icon = androidx.compose.material.icons.Icons.Default.AutoAwesome,
-                        contentDescription = if (visualEnhancerActive) "Visual Enhancer · On" else "Visual Enhancer",
-                        accentColor = playerAccentColor,
-                        onClick = onShowVisualEnhancer,
-                        upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
-                    )
-
+                    // 5. Playback Speed
                     NuvioLegacyCircleIconButton(
                         icon = Icons.Default.Speed,
                         contentDescription = stringResource(R.string.cd_playback_speed),
@@ -2741,36 +2780,24 @@ private fun PlayerControlsOverlay(
                         onFocused = onResetHideTimer
                     )
 
-                    if (uiState.chapters.isNotEmpty()) {
-                        NuvioLegacyCircleIconButton(
-                            icon = Icons.AutoMirrored.Filled.List,
-                            contentDescription = "Chapters",
-                            accentColor = playerAccentColor,
-                            onClick = onShowChapters,
-                            upFocusRequester = progressUpTarget,
-                            onDownKey = onHideControls,
-                            onFocused = onResetHideTimer
-                        )
-                    }
-
-                    if (onOpenDetails != null) {
-                        NuvioLegacyCircleIconButton(
-                            icon = Icons.Default.Movie,
-                            contentDescription = "Details",
-                            accentColor = playerAccentColor,
-                            onClick = onOpenDetails,
-                            upFocusRequester = progressUpTarget,
-                            onDownKey = onHideControls,
-                            onFocused = onResetHideTimer
-                        )
-                    }
-
+                    // 6. In-player view-only Cast strip (Emby-style, pauses video in background)
                     NuvioLegacyCircleIconButton(
-                        icon = Icons.Default.Info,
-                        contentDescription = stringResource(R.string.cd_stream_info),
+                        icon = Icons.Default.People,
+                        contentDescription = "Cast",
+                        accentColor = playerAccentColor,
+                        onClick = onShowCast,
+                        upFocusRequester = progressUpTarget,
+                        onDownKey = onHideControls,
+                        onFocused = onResetHideTimer
+                    )
+
+                    // 7. Options menu (Aspect Ratio, Sources, Visual Enhancer, Chapters, Stream Info)
+                    NuvioLegacyCircleIconButton(
+                        icon = Icons.Default.MoreHoriz,
+                        contentDescription = "Options",
                         accentColor = playerAccentColor,
                         focusRequester = streamInfoFocusRequester,
-                        onClick = onShowStreamInfo,
+                        onClick = onShowPlayerOptions,
                         upFocusRequester = progressUpTarget,
                         onDownKey = onHideControls,
                         onFocused = onResetHideTimer
@@ -4520,5 +4547,258 @@ private fun AudioQualityTabs(
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
+    }
+}
+
+
+@Composable
+private fun PlayerCastBottomStrip(
+    castMembers: List<com.nuvio.tv.domain.model.MetaCastMember>,
+    accentColor: Color,
+    onDismiss: () -> Unit
+) {
+    val glass = com.nuvio.tv.ui.theme.rememberPopupGlassTokens(accentColor)
+    val focusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown &&
+                    (event.key == Key.Back || event.key == Key.Escape)
+                ) {
+                    onDismiss()
+                    true
+                } else {
+                    false
+                }
+            }
+            .padding(horizontal = 36.dp, vertical = 28.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(glass.fill)
+                .border(1.dp, glass.border, RoundedCornerShape(20.dp))
+                .padding(horizontal = 22.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Cast",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = glass.primaryText
+                )
+                Text(
+                    text = "Paused · Press Back to resume",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = glass.secondaryText
+                )
+            }
+
+            if (castMembers.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 18.dp)
+                        .focusRequester(focusRequester)
+                        .focusable(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No cast information available for this title.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.secondaryText
+                    )
+                }
+            } else {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(end = 12.dp)
+                ) {
+                    itemsIndexed(castMembers.take(24)) { index, member ->
+                        var cardFocused by remember { mutableStateOf(false) }
+                        val photoReq = remember(context, member.photo) {
+                            member.photo?.takeIf { it.isNotBlank() }?.let { url ->
+                                coil3.request.ImageRequest.Builder(context)
+                                    .data(url)
+                                    .size(160, 220)
+                                    .allowRgb565(true)
+                                    .crossfade(false)
+                                    .build()
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .width(86.dp)
+                                .then(if (index == 0) Modifier.focusRequester(focusRequester) else Modifier)
+                                .onFocusChanged { cardFocused = it.isFocused }
+                                .focusable(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 76.dp, height = 104.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .border(
+                                        width = if (cardFocused) 2.dp else 0.75.dp,
+                                        color = if (cardFocused) accentColor else Color.White.copy(alpha = 0.16f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (photoReq != null) {
+                                    AsyncImage(
+                                        model = photoReq,
+                                        contentDescription = member.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = glass.secondaryText,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = member.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (cardFocused) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (cardFocused) accentColor else glass.primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            member.character?.takeIf { it.isNotBlank() }?.let { role ->
+                                Text(
+                                    text = role,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = glass.secondaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerOptionsSheet(
+    accentColor: Color,
+    visualEnhancerActive: Boolean,
+    hasChapters: Boolean,
+    onAspectRatio: () -> Unit,
+    onSources: () -> Unit,
+    onVisualEnhancer: () -> Unit,
+    onChapters: () -> Unit,
+    onStreamInfo: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val glass = com.nuvio.tv.ui.theme.rememberPopupGlassTokens(accentColor)
+    val accentContent = if (
+        (accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f) > 0.62f
+    ) Color.Black else Color.White
+    val firstFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { firstFocusRequester.requestFocus() }
+    }
+
+    val items = buildList {
+        add(Triple(Icons.Default.AspectRatio, "Aspect Ratio", onAspectRatio))
+        add(Triple(Icons.Default.Layers, "Sources", onSources))
+        add(Triple(Icons.Default.AutoAwesome, if (visualEnhancerActive) "Visual Enhancer · On" else "Visual Enhancer", onVisualEnhancer))
+        if (hasChapters) {
+            add(Triple(Icons.AutoMirrored.Filled.List, "Chapters", onChapters))
+        }
+        add(Triple(Icons.Default.Info, "Stream Info", onStreamInfo))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown &&
+                    (event.key == Key.Back || event.key == Key.Escape)
+                ) {
+                    onDismiss()
+                    true
+                } else {
+                    false
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .width(340.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(glass.fill)
+                .border(1.dp, glass.border, RoundedCornerShape(18.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Player Options",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = glass.primaryText,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            items.forEachIndexed { index, (icon, label, action) ->
+                var rowFocused by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (rowFocused) accentColor else glass.itemUnfocusedBg)
+                        .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                        .onFocusChanged { rowFocused = it.isFocused }
+                        .clickable { action() }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (rowFocused) accentContent else glass.primaryText,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (rowFocused) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (rowFocused) accentContent else glass.primaryText
+                    )
+                }
+            }
+        }
     }
 }

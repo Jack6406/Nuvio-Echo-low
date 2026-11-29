@@ -143,15 +143,26 @@ fun rememberDynamicArtworkAccent(artworkUrl: String?): Color {
         val palette = runCatching {
             com.nuvio.tv.ui.newlook.home.sampleArtworkPalette(context, url)
         }.getOrNull()
-        val rawInt = palette?.firstOrNull()
-        if (rawInt != null) {
+        val bestBand = palette?.maxByOrNull { colorInt ->
+            val tmp = FloatArray(3)
+            android.graphics.Color.colorToHSV(colorInt, tmp)
+            tmp[1] * (0.4f + tmp[2] * 0.6f)
+        }
+        if (bestBand != null) {
             val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(rawInt, hsv)
-            hsv[1] = hsv[1].coerceIn(0.32f, 0.72f)
-            hsv[2] = hsv[2].coerceIn(0.72f, 0.94f)
-            val tuned = Color(android.graphics.Color.HSVToColor(hsv))
+            android.graphics.Color.colorToHSV(bestBand, hsv)
+            val tuned = if (hsv[1] < 0.14f) {
+                // Monochrome / black-and-white artwork: keep a clean cool silver accent
+                Color(0xFFCFDCE8)
+            } else {
+                hsv[1] = hsv[1].coerceIn(0.28f, 0.72f)
+                hsv[2] = hsv[2].coerceIn(0.72f, 0.94f)
+                Color(android.graphics.Color.HSVToColor(hsv))
+            }
             dynamicPlayerAccentCache[url] = tuned
             resolved = tuned
+        } else {
+            resolved = Color(0xFFCFDCE8)
         }
     }
     return resolved

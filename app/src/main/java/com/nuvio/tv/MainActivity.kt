@@ -1251,7 +1251,17 @@ open class MainActivity : ComponentActivity() {
     // and then immediately exiting the app).
     val longPressBackHeld = mutableStateOf(false)
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.nuvio.tv.ui.components.AppIdleTracker.touch()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (com.nuvio.tv.ui.components.AppIdleTracker.touch()) {
+                return true
+            }
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (longPressBackHeld.value) {
                 if (event.action == KeyEvent.ACTION_UP) longPressBackHeld.value = false

@@ -171,6 +171,17 @@ internal fun LayoutCardDepthSection(
         onClick = { PopupGlassStyleStore.setMode(context, glassMode.next()) }
     )
 
+    remember(context) { com.nuvio.tv.ui.components.ScreensaverPrefsStore.ensureLoaded(context) }
+    val screensaverTimeout by com.nuvio.tv.ui.components.ScreensaverPrefsStore.timeout.collectAsState()
+    SettingsActionRow(
+        title = "Library Backdrop Screensaver",
+        subtitle = "Show random movie backdrops, logos, and plots from your library when idle",
+        value = screensaverTimeout.label,
+        onClick = {
+            com.nuvio.tv.ui.components.ScreensaverPrefsStore.setTimeout(context, screensaverTimeout.next())
+        }
+    )
+
     CardDepthStyleControls(
         style = uiState.cardDepthStyle,
         onEnabledChange = { enabled -> onEvent(LayoutSettingsEvent.SetCardDepthEnabled(enabled)) },

@@ -1511,6 +1511,23 @@ class TmdbMetadataService(
                     else -> crewTvCredits
                 }
 
+                val directorCrew = credits?.crew.orEmpty().filter {
+                    val job = it.job?.trim().orEmpty()
+                    job.equals("Director", ignoreCase = true) ||
+                        job.equals("Series Director", ignoreCase = true) ||
+                        job.equals("Co-Director", ignoreCase = true)
+                }
+                val directedMovieCredits = mapMovieCreditsFromCrew(
+                    directorCrew,
+                    normalizedLanguage,
+                    englishTitlesById
+                )
+                val directedTvCredits = mapTvCreditsFromCrew(
+                    directorCrew,
+                    normalizedLanguage,
+                    englishTitlesById
+                )
+
                 val detail = PersonDetail(
                     tmdbId = person.id,
                     name = resolvedPersonName,
@@ -1521,7 +1538,9 @@ class TmdbMetadataService(
                     profilePhoto = buildImageUrl(person.profilePath, "w500"),
                     knownFor = person.knownForDepartment?.takeIf { it.isNotBlank() },
                     movieCredits = movieCredits,
-                    tvCredits = tvCredits
+                    tvCredits = tvCredits,
+                    directedMovieCredits = directedMovieCredits,
+                    directedTvCredits = directedTvCredits
                 )
                 personCache[cacheKey] = detail
                 detail

@@ -1748,6 +1748,27 @@ private fun RowCard(
             val cwImdbId = cwContentId?.let { Regex("(tt\\d{5,12})").find(it)?.groupValues?.get(1) }
             val resolvedCwLogo = rawCwLogo?.takeIf { it.isNotBlank() }
                 ?: cwImdbId?.let { "https://images.metahub.space/logo/medium/$it/img" }
+            val cwType = when (cw) {
+                is ContinueWatchingItem.InProgress -> cw.progress.contentType
+                is ContinueWatchingItem.NextUp -> cw.info.contentType
+                null -> item.metaPreview?.apiType
+            }
+            val isCwMovie = cwType.equals("movie", ignoreCase = true)
+            val (cwRatingSource, cwRatingScore) = if (isCwMovie) {
+                val lb = when (cw) {
+                    is ContinueWatchingItem.InProgress -> cw.mdbListRatings?.letterboxd
+                    is ContinueWatchingItem.NextUp -> cw.info.mdbListRatings?.letterboxd
+                    null -> null
+                }?.takeIf { it > 0.0 }
+                if (lb != null) "letterboxd" to String.format(java.util.Locale.US, "%.1f", lb) else null to null
+            } else {
+                val epImdb = when (cw) {
+                    is ContinueWatchingItem.InProgress -> cw.episodeImdbRating?.toDouble()
+                    is ContinueWatchingItem.NextUp -> cw.info.imdbRating?.toDouble()
+                    null -> null
+                }?.takeIf { it > 0.0 }
+                if (epImdb != null) "imdb" to String.format(java.util.Locale.US, "%.1f", epImdb) else null to null
+            }
             ContinueWatchingCard(
                 image = image,
                 title = item.title,
@@ -1759,7 +1780,9 @@ private fun RowCard(
                 onFocusChanged = onFocusChanged,
                 modifier = modifier,
                 minutesLeftText = minutesLeftText,
-                logo = resolvedCwLogo
+                logo = resolvedCwLogo,
+                ratingSource = cwRatingSource,
+                ratingScore = cwRatingScore
             )
         }
         row.kind == RowKind.POSTER -> PosterCard(

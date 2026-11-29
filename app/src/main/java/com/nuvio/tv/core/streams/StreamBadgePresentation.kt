@@ -32,6 +32,7 @@ class StreamBadgePresentation @Inject constructor(
         return groups.map { group ->
             group.copy(
                 streams = group.streams.map { stream ->
+                    if (stream.badges.isNotEmpty()) return@map stream
                     val matchedBadges = StreamBadgeMatcher.matchedBadgesPooled(stream, filters, pool)
                     if (matchedBadges.isEmpty()) {
                         stream

@@ -417,7 +417,8 @@ fun HomeScreen(
             item.apiType.equals("anime", ignoreCase = true)
         HomePosterOptionsDialog(
             item = item,
-            addonBaseUrl = selectedPoster.addonBaseUrl,
+            isInLibrary = uiState.posterLibraryMembership[statusKey] == true,
+            isLibraryPending = statusKey in uiState.posterLibraryPending,
             showManageLists = uiState.librarySourceMode != LibrarySourceMode.LOCAL,
             isMovie = isMovie,
             isSeries = isSeries,
@@ -428,8 +429,12 @@ fun HomeScreen(
                 onNavigateToDetail(item.id, item.apiType, selectedPoster.addonBaseUrl)
                 posterOptionsTarget = null
             },
-            onManageLists = {
-                viewModel.openPosterListPicker(item, selectedPoster.addonBaseUrl)
+            onToggleLibrary = {
+                if (uiState.librarySourceMode != LibrarySourceMode.LOCAL) {
+                    viewModel.openPosterListPicker(item, selectedPoster.addonBaseUrl)
+                } else {
+                    viewModel.togglePosterLibrary(item, selectedPoster.addonBaseUrl)
+                }
                 posterOptionsTarget = null
             },
             onToggleWatched = {
@@ -483,7 +488,8 @@ fun HomeScreen(
 @Composable
 private fun HomePosterOptionsDialog(
     item: MetaPreview,
-    addonBaseUrl: String?,
+    isInLibrary: Boolean,
+    isLibraryPending: Boolean,
     showManageLists: Boolean,
     isMovie: Boolean,
     isSeries: Boolean,
@@ -491,53 +497,23 @@ private fun HomePosterOptionsDialog(
     isWatchedPending: Boolean,
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
-    onManageLists: () -> Unit,
-    onToggleWatched: () -> Unit,
-    binsViewModel: HomePosterBinsViewModel = hiltViewModel()
+    onToggleLibrary: () -> Unit,
+    onToggleWatched: () -> Unit
 ) {
-    val binsState by binsViewModel.state.collectAsStateWithLifecycle()
-    val bins = binsViewModel.bins(binsState)
-    val holding = binsViewModel.holding(binsState, item)
-    var listingBins by remember { mutableStateOf(false) }
-    var naming by remember { mutableStateOf(false) }
-    if (naming) {
-        val blank = stringResource(R.string.bins_name_blank)
-        val taken = stringResource(R.string.bins_name_taken)
-        com.nuvio.tv.ui.screens.library.BinNameDialog(
-            title = stringResource(R.string.bins_name_title),
-            initial = "",
-            confirmLabel = stringResource(R.string.bins_create_button),
-            onConfirm = { name -> binsViewModel.createAndAdd(name, item, addonBaseUrl, blank) { taken.format(it) } },
-            onDismiss = { naming = false; onDismiss() }
-        )
-        return
+    val libraryLabel = if (showManageLists) {
+        stringResource(R.string.library_manage_lists)
+    } else if (isInLibrary) {
+        stringResource(R.string.hero_remove_from_library)
+    } else {
+        stringResource(R.string.hero_add_to_library)
     }
-    fun setInBin(binId: String, add: Boolean) {
-        binsViewModel.setInBin(binId, item, addonBaseUrl, add)
-        onDismiss()
-    }
-    val starred = bins.firstOrNull { it.starred }
-    val binOption = when {
-        holding.size == 1 -> NewLookOption(stringResource(R.string.home_poster_remove_from_bin, holding.single().name)) {
-            setInBin(holding.single().id, add = false)
-        }
-        holding.isEmpty() && starred != null -> NewLookOption(stringResource(R.string.home_poster_add_to_bin, starred.name)) {
-            setInBin(starred.id, add = true)
-        }
-        else -> null
-    }
-    val binList = bins.map { bin ->
-        NewLookOption(if (bin.starred) "★  ${bin.name}" else bin.name, checked = bin in holding) {
-            setInBin(bin.id, add = bin !in holding)
-        }
-    } + NewLookOption("+  " + stringResource(R.string.nd_bin_new)) { naming = true }
     val mainOptions = listOfNotNull(
         NewLookOption(stringResource(R.string.cw_action_go_to_details), onClick = onDetails),
-        binOption,
         NewLookOption(
-            if (holding.size > 1) stringResource(R.string.home_poster_in_bins, holding.size)
-            else stringResource(R.string.home_poster_choose_bin)
-        ) { listingBins = true },
+            label = libraryLabel,
+            enabled = !isLibraryPending,
+            onClick = onToggleLibrary
+        ),
         if (isMovie || isSeries) {
             NewLookOption(
                 stringResource(if (isWatched) R.string.hero_mark_unwatched else R.string.hero_mark_watched),
@@ -546,19 +522,14 @@ private fun HomePosterOptionsDialog(
             )
         } else {
             null
-        },
-        if (showManageLists) NewLookOption(stringResource(R.string.library_manage_lists), onClick = onManageLists) else null
+        }
     )
-    // One menu, its options swapped for the list of bins, so it doesn't close and reopen in between.
     NewLookOptionsMenu(
-        title = if (listingBins) stringResource(R.string.nd_bin_picker_title) else item.name,
-        subtitle = if (listingBins) item.name else stringResource(R.string.home_poster_dialog_subtitle),
-        image = if (listingBins) null else item.background ?: item.poster,
-        options = if (listingBins) binList else mainOptions,
-        // Back from the list of bins goes back to the menu.
-        onDismiss = { if (listingBins) listingBins = false else onDismiss() },
-        initialIndex = if (listingBins) bins.indexOfFirst { it.starred }.coerceAtLeast(0) else 0,
-        contentKey = listingBins
+        title = item.name,
+        subtitle = stringResource(R.string.home_poster_dialog_subtitle),
+        image = item.background ?: item.poster,
+        options = mainOptions,
+        onDismiss = onDismiss
     )
 }
 

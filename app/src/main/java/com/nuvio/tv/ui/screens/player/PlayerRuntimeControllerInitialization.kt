@@ -85,6 +85,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.SocketTimeoutException
@@ -1358,14 +1359,15 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     "bufferEngine=${currentDiagnostics.bufferEngineEnabled} host=${currentStreamUrl.safeHost()}"
                             )
                             if (currentDiagnostics.result == "Played") {
-                                currentDiagnostics = currentDiagnostics.copy(
+                                val baseDiagnostics = currentDiagnostics.copy(
                                     rebufferCount = rebufferCount,
-                                    rebufferTotalMs = rebufferTotalMs,
-                                    vodCacheStats = mediaSourceFactory.vodCacheStatsLabel(context)
+                                    rebufferTotalMs = rebufferTotalMs
                                 )
-                                val endDiagnostics = currentDiagnostics
-                                lastPlaybackDiagnosticsForReport = endDiagnostics
-                                scope.launch {
+                                scope.launch(Dispatchers.IO) {
+                                    val statsLabel = runCatching { mediaSourceFactory.vodCacheStatsLabel(context) }.getOrNull()
+                                    val endDiagnostics = baseDiagnostics.copy(vodCacheStats = statsLabel)
+                                    currentDiagnostics = endDiagnostics
+                                    lastPlaybackDiagnosticsForReport = endDiagnostics
                                     runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(endDiagnostics) }
                                 }
                             }
@@ -1401,12 +1403,20 @@ internal fun PlayerRuntimeController.initializePlayer(
                             if (playbackState == Player.STATE_BUFFERING) {
                                 saveWatchProgressIfNeeded()
                             } else {
-                                when (trackingActionForNonPlayingState(playbackState)) {
-                                    TrackingScrobbleAction.PAUSE -> emitPauseScrobbleForCurrentProgress()
-                                    TrackingScrobbleAction.STOP -> emitStopScrobbleForCurrentProgress()
-                                    TrackingScrobbleAction.START, null -> Unit
+                                val action = trackingActionForNonPlayingState(playbackState)
+                                if (playbackState == Player.STATE_ENDED) {
+                                    scope.launch(Dispatchers.IO) {
+                                        if (action == TrackingScrobbleAction.STOP) emitStopScrobbleForCurrentProgress()
+                                        saveWatchProgress()
+                                    }
+                                } else {
+                                    when (action) {
+                                        TrackingScrobbleAction.PAUSE -> emitPauseScrobbleForCurrentProgress()
+                                        TrackingScrobbleAction.STOP -> emitStopScrobbleForCurrentProgress()
+                                        TrackingScrobbleAction.START, null -> Unit
+                                    }
+                                    saveWatchProgress()
                                 }
-                                saveWatchProgress()
                             }
                         }
                         refreshStableProgressResetGate()

@@ -80,7 +80,23 @@ fun HomeViewModel.refreshPosterLibraryStatus(item: MetaPreview) {
     val statusKey = homeItemStatusKey(item.id, item.apiType)
     viewModelScope.launch {
         runCatching {
-            val isInLibrary = libraryRepository.isInLibrary(item.id, item.apiType).first()
+            val directMatch = libraryRepository.isInLibrary(item.id, item.apiType).first()
+            val isInLibrary = if (directMatch) {
+                true
+            } else {
+                val itemNormId = item.id.trim().lowercase()
+                val itemImdb = Regex("(tt\\d{5,12})").find(itemNormId)?.groupValues?.get(1)
+                val itemTmdb = itemNormId.removePrefix("tmdb:").toIntOrNull()
+                libraryRepository.libraryItems.first().any { entry ->
+                    val entryId = entry.id.trim().lowercase()
+                    entryId == itemNormId ||
+                        (itemImdb != null && (entry.imdbId.equals(itemImdb, ignoreCase = true) || entryId == itemImdb)) ||
+                        (itemTmdb != null && entry.tmdbId == itemTmdb) ||
+                        (entry.name.equals(item.name, ignoreCase = true) &&
+                            entry.type.equals(item.apiType, ignoreCase = true) &&
+                            (item.releaseInfo.isNullOrBlank() || entry.releaseInfo?.take(4) == item.releaseInfo.take(4)))
+                }
+            }
             _uiState.update { state ->
                 if (state.posterLibraryMembership[statusKey] == isInLibrary) state
                 else state.copy(

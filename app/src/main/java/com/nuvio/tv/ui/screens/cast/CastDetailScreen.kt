@@ -271,10 +271,38 @@ private fun CastDetailContent(
                         slideOutVertically(targetOffsetY = { it })
                 ) {
                     var creditFilter by rememberSaveable(person.tmdbId) { mutableIntStateOf(0) }
-                    val filteredCredits = remember(allCredits, person.movieCredits, person.tvCredits, creditFilter) {
+                    val directedAll = remember(person.directedMovieCredits, person.directedTvCredits) {
+                        (person.directedMovieCredits + person.directedTvCredits)
+                            .distinctBy { it.id }
+                            .sortedByDescending { releaseYearSortKey(it.releaseInfo) }
+                    }
+                    val filterOptions = remember(
+                        person.movieCredits,
+                        person.tvCredits,
+                        person.directedMovieCredits,
+                        person.directedTvCredits
+                    ) {
+                        buildList {
+                            add(0 to "All")
+                            if (person.movieCredits.isNotEmpty()) add(1 to "Movies")
+                            if (person.tvCredits.isNotEmpty()) add(2 to "TV Shows")
+                            if (person.directedMovieCredits.isNotEmpty()) add(3 to "Directed Movies")
+                            if (person.directedTvCredits.isNotEmpty()) add(4 to "Directed All")
+                        }
+                    }
+                    val filteredCredits = remember(
+                        allCredits,
+                        person.movieCredits,
+                        person.tvCredits,
+                        person.directedMovieCredits,
+                        directedAll,
+                        creditFilter
+                    ) {
                         when (creditFilter) {
                             1 -> person.movieCredits.distinctBy { it.id }.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
                             2 -> person.tvCredits.distinctBy { it.id }.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
+                            3 -> person.directedMovieCredits.distinctBy { it.id }.sortedByDescending { releaseYearSortKey(it.releaseInfo) }
+                            4 -> directedAll
                             else -> allCredits
                         }
                     }
@@ -292,16 +320,12 @@ private fun CastDetailContent(
                                 count = filteredCredits.size,
                                 watchedCount = watchedCount
                             )
-                            if (person.movieCredits.isNotEmpty() && person.tvCredits.isNotEmpty()) {
+                            if (filterOptions.size > 2) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    listOf(
-                                        0 to "All",
-                                        1 to "Movies",
-                                        2 to "Series"
-                                    ).forEach { (mode, label) ->
+                                    filterOptions.forEach { (mode, label) ->
                                         val selected = creditFilter == mode
                                         var chipFocused by remember { mutableStateOf(false) }
                                         Box(

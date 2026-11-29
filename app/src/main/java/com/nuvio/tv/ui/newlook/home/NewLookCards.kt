@@ -75,6 +75,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.nuvio.tv.core.image.customPosterFallback
 import coil3.request.crossfade
+import coil3.request.allowRgb565
 import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.derivedStateOf
 import com.nuvio.tv.R
@@ -190,7 +191,7 @@ internal fun Artwork(
     val context = LocalContext.current
     // Built once per image, not on every recomposition of the card.
     val request = remember(url, fallbackUrl) {
-        ImageRequest.Builder(context).data(url).customPosterFallback(url, fallbackUrl).crossfade(200).build()
+        ImageRequest.Builder(context).data(url).size(1280, 720).allowRgb565(true).customPosterFallback(url, fallbackUrl).crossfade(200).build()
     }
     // Tells the card when its picture is up (the card's depth waits for it). A card showing two pictures (a poster
     // under its backdrop) counts as in once the first is.
@@ -276,7 +277,9 @@ internal fun ContinueWatchingCard(
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     minutesLeftText: String? = null,
-    logo: String? = null
+    logo: String? = null,
+    ratingSource: String? = null,
+    ratingScore: String? = null
 ) {
     val hasProgress = progress != null && progress > 0f
     var logoFailed by remember(logo) { mutableStateOf(false) }
@@ -284,6 +287,44 @@ internal fun ContinueWatchingCard(
     NewLookCard(dims.cwWidth, dims.cwHeight, onClick, onLongClick, onFocusChanged, modifier, depth = CardDepthSurface.CONTINUE_WATCHING) {
         Artwork(image, Modifier.fillMaxSize(), fallbackTitle = title)
         Box(modifier = Modifier.fillMaxSize().bottomShade())
+        if (!ratingSource.isNullOrBlank() && !ratingScore.isNullOrBlank()) {
+            val badgeRawRes = if (ratingSource == "letterboxd") {
+                com.nuvio.tv.R.raw.mdblist_letterboxd
+            } else {
+                com.nuvio.tv.R.raw.imdb_logo_2016
+            }
+            val badgeReq = remember(context, badgeRawRes) {
+                ImageRequest.Builder(context)
+                    .data(badgeRawRes)
+                    .size(48, 28)
+                    .crossfade(false)
+                    .build()
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xC80C0F14), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                AsyncImage(
+                    model = badgeReq,
+                    contentDescription = ratingSource,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.height(if (ratingSource == "letterboxd") 12.dp else 11.dp)
+                )
+                Text(
+                    text = ratingScore,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)

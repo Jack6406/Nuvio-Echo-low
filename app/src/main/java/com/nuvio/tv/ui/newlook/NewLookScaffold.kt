@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.tv.material3.Text
 import com.nuvio.tv.DrawerItem
 import com.nuvio.tv.LocalContentFocusRequester
@@ -366,6 +367,11 @@ internal fun NewLookScaffold(
                 NuvioNavHost(
                     navController = navController,
                     startDestination = startDestination
+                )
+                val isPlayerRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+                    ?.startsWith("player", ignoreCase = true) == true
+                com.nuvio.tv.ui.components.LibraryScreensaverOverlay(
+                    isOnPlayerRoute = isPlayerRoute
                 )
             }
         }

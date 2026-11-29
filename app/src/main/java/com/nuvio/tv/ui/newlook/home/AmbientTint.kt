@@ -110,7 +110,7 @@ private fun sampleTint(bitmap: Bitmap): Color? {
         out
     )
     // A little more saturated and kept out of the darks, like a CSS blur(56) saturate(1.6).
-    out[1] = (out[1] * 1.6f).coerceAtMost(0.85f)
+    out[1] = if (out[1] < 0.08f) 0f else (out[1] * 1.6f).coerceAtMost(0.85f)
     out[2] = out[2].coerceIn(0.45f, 0.9f)
     return Color(android.graphics.Color.HSVToColor(out))
 }
@@ -142,7 +142,7 @@ private fun samplePalette(bitmap: Bitmap): List<Int>? {
             android.graphics.Color.rgb((red / total).toInt(), (green / total).toInt(), (blue / total).toInt()),
             hsv
         )
-        hsv[1] = (hsv[1] * 1.55f).coerceAtMost(0.9f)
+        hsv[1] = if (hsv[1] < 0.08f) 0f else (hsv[1] * 1.55f).coerceAtMost(0.9f)
         hsv[2] = hsv[2].coerceIn(0.38f, 0.78f)
         android.graphics.Color.HSVToColor(hsv) and 0xFFFFFF
     }.takeIf { colors -> colors.size == 3 && colors.none { it == null } }?.filterNotNull()

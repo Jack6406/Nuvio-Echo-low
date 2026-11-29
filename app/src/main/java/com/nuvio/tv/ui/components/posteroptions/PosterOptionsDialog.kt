@@ -49,74 +49,46 @@ fun PosterOptionsDialog(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    image: String? = null
 ) {
-    val primaryFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        primaryFocusRequester.requestFocus()
+    val libraryLabel = if (showManageLists) {
+        stringResource(R.string.library_manage_lists)
+    } else if (isInLibrary) {
+        stringResource(R.string.hero_remove_from_library)
+    } else {
+        stringResource(R.string.hero_add_to_library)
     }
-
-    NuvioDialog(
-        onDismiss = onDismiss,
-        title = title,
-        subtitle = stringResource(R.string.home_poster_dialog_subtitle)
-    ) {
-        Button(
-            onClick = onDetails,
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(primaryFocusRequester),
-            colors = ButtonDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                contentColor = NuvioTheme.colors.TextPrimary
-            )
-        ) {
-            Text(stringResource(R.string.cw_action_go_to_details))
-        }
-
-        Button(
-            onClick = onToggleLibrary,
+    val watchedLabel = if (isWatched) {
+        stringResource(R.string.hero_mark_unwatched)
+    } else {
+        stringResource(R.string.hero_mark_watched)
+    }
+    val options = listOfNotNull(
+        com.nuvio.tv.ui.newlook.NewLookOption(
+            label = stringResource(R.string.cw_action_go_to_details),
+            onClick = onDetails
+        ),
+        com.nuvio.tv.ui.newlook.NewLookOption(
+            label = libraryLabel,
             enabled = !isLibraryPending,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                contentColor = NuvioTheme.colors.TextPrimary
-            )
-        ) {
-            Text(
-                if (showManageLists) {
-                    stringResource(R.string.library_manage_lists)
-                } else {
-                    if (isInLibrary) {
-                        stringResource(R.string.hero_remove_from_library)
-                    } else {
-                        stringResource(R.string.hero_add_to_library)
-                    }
-                }
-            )
-        }
-
+            onClick = onToggleLibrary
+        ),
         if (isMovie || isSeries) {
-            Button(
-                onClick = onToggleWatched,
+            com.nuvio.tv.ui.newlook.NewLookOption(
+                label = watchedLabel,
                 enabled = !isWatchedPending,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.colors(
-                    containerColor = NuvioTheme.colors.BackgroundCard,
-                    contentColor = NuvioTheme.colors.TextPrimary
-                )
-            ) {
-                Text(
-                    if (isWatched) {
-                        stringResource(R.string.hero_mark_unwatched)
-                    } else {
-                        stringResource(R.string.hero_mark_watched)
-                    }
-                )
-            }
-        }
-    }
+                onClick = onToggleWatched
+            )
+        } else null
+    )
+    com.nuvio.tv.ui.newlook.NewLookOptionsMenu(
+        title = title,
+        subtitle = stringResource(R.string.home_poster_dialog_subtitle),
+        image = image,
+        options = options,
+        onDismiss = onDismiss
+    )
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -215,6 +187,7 @@ fun PosterOptionsHost(
             target.apiType.equals("anime", ignoreCase = true)
         PosterOptionsDialog(
             title = target.name,
+            image = target.background ?: target.poster,
             isInLibrary = state.isInLibrary,
             isLibraryPending = state.isLibraryPending,
             showManageLists = state.librarySourceMode != LibrarySourceMode.LOCAL,
