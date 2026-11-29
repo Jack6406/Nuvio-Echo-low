@@ -2570,7 +2570,7 @@ private fun NdPortraitRecommendationsRow(
                             onClick = { onClick(item) }
                         )
                 ) {
-                    val posterUrl = item.poster?.takeIf { it.isNotBlank() } ?: item.background
+                    val posterUrl = item.rawPosterUrl?.takeIf { it.isNotBlank() } ?: item.poster?.takeIf { it.isNotBlank() } ?: item.background
                     if (posterUrl != null) {
                         AsyncImage(
                             model = remember(context, posterUrl) {

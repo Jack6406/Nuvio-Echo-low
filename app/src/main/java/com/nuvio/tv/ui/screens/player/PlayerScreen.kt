@@ -1288,7 +1288,7 @@ private fun PlayerScreenContent(
 
         val pauseTimeline by viewModel.playbackTimeline.collectAsState()
         PauseOverlay(
-            visible = uiState.showPauseOverlay && uiState.error == null &&
+            visible = uiState.showPauseOverlay && !showCastOverlay && !showPlayerOptionsMenu && uiState.error == null &&
                 !uiState.showLoadingOverlay && !postPlayRecommendationState.isVisible,
             onClose = { viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay) },
             title = uiState.title,
@@ -1638,6 +1638,7 @@ private fun PlayerScreenContent(
                 },
                 onShowCast = {
                     castPausedPlayback = uiState.isPlaying
+                    viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
                     if (uiState.isPlaying) {
                         viewModel.onEvent(PlayerEvent.OnPlayPause)
                     }

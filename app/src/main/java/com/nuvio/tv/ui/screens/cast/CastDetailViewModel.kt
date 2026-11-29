@@ -43,6 +43,8 @@ class CastDetailViewModel @Inject constructor(
     val watchedSeriesIds: StateFlow<Set<String>> = watchedSeriesStateHolder.fullyWatchedSeriesIds
     private val _watchedDates = MutableStateFlow<Map<String, Long>>(emptyMap())
     val watchedDates: StateFlow<Map<String, Long>> = _watchedDates.asStateFlow()
+    private val _watchedTitleKeys = MutableStateFlow<Set<String>>(emptySet())
+    val watchedTitleKeys: StateFlow<Set<String>> = _watchedTitleKeys.asStateFlow()
 
     private val _posterCardCornerRadiusDp = MutableStateFlow(12)
     val posterCardCornerRadiusDp: StateFlow<Int> = _posterCardCornerRadiusDp.asStateFlow()
@@ -68,18 +70,36 @@ class CastDetailViewModel @Inject constructor(
                 watchProgressRepository.watchedItems
             ) { progressList, watchedList ->
                 val map = HashMap<String, Long>()
+                val titleKeys = HashSet<String>()
                 progressList.forEach { p ->
+                    val titleKey = "${p.name.trim().lowercase()}|${p.contentType.trim().lowercase()}"
                     if (p.lastWatched > 0L) {
                         map[p.contentId] = maxOf(map[p.contentId] ?: 0L, p.lastWatched)
+                        if (p.name.isNotBlank()) {
+                            map[titleKey] = maxOf(map[titleKey] ?: 0L, p.lastWatched)
+                        }
+                    }
+                    if (p.isCompleted()) {
+                        titleKeys.add(p.contentId.trim().lowercase())
+                        if (p.name.isNotBlank()) titleKeys.add(titleKey)
                     }
                 }
                 watchedList.forEach { w ->
+                    val titleKey = "${w.title.trim().lowercase()}|${w.contentType.trim().lowercase()}"
+                    titleKeys.add(w.contentId.trim().lowercase())
+                    if (w.title.isNotBlank()) titleKeys.add(titleKey)
                     if (w.watchedAt > 0L) {
                         map[w.contentId] = maxOf(map[w.contentId] ?: 0L, w.watchedAt)
+                        if (w.title.isNotBlank()) {
+                            map[titleKey] = maxOf(map[titleKey] ?: 0L, w.watchedAt)
+                        }
                     }
                 }
-                map
-            }.collect { _watchedDates.value = it }
+                map to titleKeys
+            }.collect { (datesMap, titleKeys) ->
+                _watchedDates.value = datesMap
+                _watchedTitleKeys.value = titleKeys
+            }
         }
     }
 
@@ -97,18 +117,8 @@ class CastDetailViewModel @Inject constructor(
                     language = tmdbSettingsDataStore.settings.first().language
                 )
                 if (detail != null) {
-                    val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
-                    val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
-                    val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
-                    val overlaidDetail = if (effectivePattern.isNotBlank()) {
-                        detail.copy(
-                            movieCredits = detail.movieCredits.withCustomPosterUrls(effectivePattern),
-                            tvCredits = detail.tvCredits.withCustomPosterUrls(effectivePattern),
-                            directedMovieCredits = detail.directedMovieCredits.withCustomPosterUrls(effectivePattern),
-                            directedTvCredits = detail.directedTvCredits.withCustomPosterUrls(effectivePattern)
-                        )
-                    } else detail
-                    _uiState.value = CastDetailUiState.Success(overlaidDetail)
+                    // Always use TMDB native vertical portrait posters on actor/director filmography rows
+                    _uiState.value = CastDetailUiState.Success(detail)
                 } else {
                     _uiState.value = CastDetailUiState.Error(
                         context.getString(R.string.cast_error_load_details_for, personName)

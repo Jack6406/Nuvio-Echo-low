@@ -200,6 +200,7 @@ private data class NextUpTmdbData(
     val overview: String?,
     val showDescription: String?,
     val rating: Double?,
+    val mdbListRatings: com.nuvio.tv.domain.model.MDBListRatings? = null,
     val contentLanguage: String? = null
 )
 
@@ -1991,7 +1992,8 @@ private suspend fun HomeViewModel.enrichInProgressItem(
         contentLanguage = tmdbData?.contentLanguage
             ?: normalizeLanguageCode(meta.language)
             ?: countryToLanguageCode(meta.country)
-            ?: item.contentLanguage
+            ?: item.contentLanguage,
+        mdbListRatings = tmdbData?.mdbListRatings ?: item.mdbListRatings
     )
 }
 
@@ -2959,7 +2961,7 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
     if (!isSeriesTypeCW(progress.contentType)) {
         val startedAtMs = SystemClock.elapsedRealtime()
         val mdbEnabled = mdbListRepository.isAvailable(currentMdbListSettings)
-        val (movieMeta, mdbImdbRating) = coroutineScope {
+        val (movieMeta, mdbRatings) = coroutineScope {
             val movieDeferred = async {
                 runCatching {
                     tmdbMetadataService.fetchEnrichment(
@@ -2970,7 +2972,7 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
                 }.getOrNull()
             }
             val mdbDeferred = if (mdbEnabled) async {
-                runCatching { mdbListRepository.getImdbRatingForItem(progress.contentId, progress.contentType) }.getOrNull()
+                runCatching { mdbListRepository.getAllRatingsForItem(progress.contentId, progress.contentType) }.getOrNull()
             } else null
             movieDeferred.await() to mdbDeferred?.await()
         }
@@ -2990,7 +2992,8 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
                 airDate = null,
                 overview = it.description?.trim()?.takeIf { t -> t.isNotEmpty() },
                 showDescription = null,
-                rating = mdbImdbRating ?: it.rating,
+                rating = mdbRatings?.imdb ?: it.rating,
+                mdbListRatings = mdbRatings,
                 contentLanguage = it.language
             )
         }

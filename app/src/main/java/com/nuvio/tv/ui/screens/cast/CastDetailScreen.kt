@@ -113,6 +113,7 @@ fun CastDetailScreen(
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsState()
     val watchedDates by viewModel.watchedDates.collectAsState()
+    val watchedTitleKeys by viewModel.watchedTitleKeys.collectAsState()
     var isBiographyExpanded by rememberSaveable(viewModel.personId) { mutableStateOf(false) }
 
     BackHandler {
@@ -151,8 +152,15 @@ fun CastDetailScreen(
                         posterOptions = viewModel.posterOptions,
                         posterCardCornerRadiusDp = viewModel.posterCardCornerRadiusDp.collectAsState().value,
                         isItemWatched = { item ->
-                            if (item.apiType == "movie") item.id in watchedMovieIds
-                            else item.id in watchedSeriesIds
+                            val normId = item.id.trim().lowercase()
+                            val titleKey = "${item.name.trim().lowercase()}|${item.apiType.trim().lowercase()}"
+                            val altTitleKey = if (item.apiType.equals("tv", ignoreCase = true)) {
+                                "${item.name.trim().lowercase()}|series"
+                            } else titleKey
+                            (if (item.apiType == "movie") item.id in watchedMovieIds else item.id in watchedSeriesIds) ||
+                                normId in watchedTitleKeys ||
+                                titleKey in watchedTitleKeys ||
+                                altTitleKey in watchedTitleKeys
                         },
                         watchedDates = watchedDates
                     )
@@ -310,48 +318,14 @@ private fun CastDetailContent(
                         filteredCredits.count { isItemWatched(it) }
                     }
                     Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SectionHeader(
-                                title = stringResource(R.string.cast_detail_filmography),
-                                count = filteredCredits.size,
-                                watchedCount = watchedCount
-                            )
-                            if (filterOptions.size > 2) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    filterOptions.forEach { (mode, label) ->
-                                        val selected = creditFilter == mode
-                                        var chipFocused by remember { mutableStateOf(false) }
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(
-                                                    when {
-                                                        chipFocused -> Color(0xFFCFDCE8)
-                                                        selected -> Color.White.copy(alpha = 0.22f)
-                                                        else -> Color.White.copy(alpha = 0.08f)
-                                                    }
-                                                )
-                                                .clickable { creditFilter = mode }
-                                                .onFocusChanged { chipFocused = it.isFocused }
-                                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                color = if (chipFocused) Color.Black else Color.White,
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        SectionHeader(
+                            title = stringResource(R.string.cast_detail_filmography),
+                            count = filteredCredits.size,
+                            watchedCount = watchedCount,
+                            filterOptions = if (filterOptions.size > 2) filterOptions else emptyList(),
+                            selectedFilter = creditFilter,
+                            onSelectFilter = { creditFilter = it }
+                        )
                         FilmographyRow(
                             credits = filteredCredits,
                             posterCardStyle = filmographyPosterStyle,
@@ -408,15 +382,15 @@ private fun HeroSection(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, top = NuvioTheme.spacing.xxl, bottom = NuvioTheme.spacing.sm),
+            .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, top = 18.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Top
     ) {
         // Avatar / Profile Photo
         Card(
             onClick = onPortraitClick,
             modifier = Modifier
-                .width(160.dp)
-                .height(240.dp)
+                .width(132.dp)
+                .height(192.dp)
                 .focusRequester(portraitFocusRequester)
                 .focusProperties {
                     canFocus = isBiographyExpanded || isBiographyTruncated
@@ -480,8 +454,8 @@ private fun HeroSection(
                             .data(photo)
                             .crossfade(true)
                             .size(
-                                width = with(LocalDensity.current) { 160.dp.roundToPx() },
-                                height = with(LocalDensity.current) { 240.dp.roundToPx() }
+                                width = with(LocalDensity.current) { 132.dp.roundToPx() },
+                                height = with(LocalDensity.current) { 192.dp.roundToPx() }
                             )
                             .build(),
                         contentDescription = person.name,
@@ -593,7 +567,7 @@ private fun HeroSection(
                             textDirection = bio.contentTextDirection()
                         ),
                         color = NuvioTheme.colors.TextSecondary,
-                        maxLines = 5,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         onTextLayout = { result ->
                             if (result.hasVisualOverflow != isBiographyTruncated) {
@@ -609,18 +583,28 @@ private fun HeroSection(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun SectionHeader(title: String, count: Int, watchedCount: Int = 0) {
+private fun SectionHeader(
+    title: String,
+    count: Int,
+    watchedCount: Int = 0,
+    filterOptions: List<Pair<Int, String>> = emptyList(),
+    selectedFilter: Int = 0,
+    onSelectFilter: (Int) -> Unit = {}
+) {
     val accent = NuvioTheme.colors.Secondary
     val progress = if (count > 0) (watchedCount.toFloat() / count.toFloat()).coerceIn(0f, 1f) else 0f
     val pct = (progress * 100f).toInt()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, top = NuvioTheme.spacing.md, bottom = NuvioTheme.spacing.sm),
+            .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, top = 8.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -640,6 +624,33 @@ private fun SectionHeader(title: String, count: Int, watchedCount: Int = 0) {
                     )
                     .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xxs)
             )
+            if (filterOptions.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(6.dp))
+                filterOptions.forEach { (mode, label) ->
+                    val selected = selectedFilter == mode
+                    var chipFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                when {
+                                    chipFocused -> Color(0xFFCFDCE8)
+                                    selected -> Color.White.copy(alpha = 0.22f)
+                                    else -> Color.White.copy(alpha = 0.08f)
+                                }
+                            )
+                            .clickable { onSelectFilter(mode) }
+                            .onFocusChanged { chipFocused = it.isFocused }
+                            .padding(horizontal = 11.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (chipFocused) Color.Black else Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
         }
         if (count > 0) {
             Row(
@@ -729,7 +740,9 @@ private fun FilmographyRow(
             }
 
             val watched = isItemWatched(item)
-            val watchedEpochMs = watchedDates[item.id]
+            val titleKey = "${item.name.trim().lowercase()}|${item.apiType.trim().lowercase()}"
+            val altTitleKey = if (item.apiType.equals("tv", ignoreCase = true)) "${item.name.trim().lowercase()}|series" else titleKey
+            val watchedEpochMs = watchedDates[item.id] ?: watchedDates[titleKey] ?: watchedDates[altTitleKey]
             Box {
                 GridContentCard(
                     item = item,
