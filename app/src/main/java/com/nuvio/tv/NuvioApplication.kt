@@ -284,7 +284,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             }
             .crossfade(false)
             .precision(coil3.size.Precision.INEXACT)
-            .allowHardware(imagePerformancePreferences.hardwareBitmapsEnabled)
+            .allowHardware(if (is1GbMode) false else imagePerformancePreferences.hardwareBitmapsEnabled)
             .allowRgb565(if (is1GbMode) true else imagePerformancePreferences.rgb565Enabled)
             .bitmapFactoryMaxParallelism(if (is1GbMode) 2 else 4)
             .build()

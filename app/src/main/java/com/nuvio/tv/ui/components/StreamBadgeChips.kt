@@ -78,7 +78,7 @@ private fun getBadgeImageLoader(context: android.content.Context): ImageLoader {
         }
         .precision(Precision.INEXACT)
         .crossfade(false)
-        .allowHardware(true)
+        .allowHardware(!com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode)
         .allowRgb565(true)
         .build()
     badgeImageLoader = loader

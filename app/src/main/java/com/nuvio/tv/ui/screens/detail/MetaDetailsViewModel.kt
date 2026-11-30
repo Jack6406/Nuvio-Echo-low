@@ -1309,9 +1309,14 @@ class MetaDetailsViewModel @Inject constructor(
                 rawRecommendations.filterNot { it.isUnreleased(today) }
             } else {
                 rawRecommendations
-            }.withCustomPosterUrls(
-                com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
-            )
+            }.let { list ->
+                val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(
+                    pattern,
+                    com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS,
+                    enabledScreens
+                ).ifBlank { pattern }
+                if (effectivePattern.isNotBlank()) list.withCustomPosterUrls(effectivePattern) else list
+            }
 
             _uiState.update { state ->
                 if (state.meta == null || state.meta.id == meta.id) {

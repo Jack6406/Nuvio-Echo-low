@@ -1366,8 +1366,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 scope.launch(Dispatchers.IO) {
                                     val statsLabel = runCatching { mediaSourceFactory.vodCacheStatsLabel(context) }.getOrNull() ?: baseDiagnostics.vodCacheStats
                                     val endDiagnostics = baseDiagnostics.copy(vodCacheStats = statsLabel)
-                                    currentDiagnostics = endDiagnostics
-                                    lastPlaybackDiagnosticsForReport = endDiagnostics
+                                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                                        currentDiagnostics = endDiagnostics
+                                        lastPlaybackDiagnosticsForReport = endDiagnostics
+                                    }
                                     runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(endDiagnostics) }
                                 }
                             }
@@ -1403,20 +1405,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                             if (playbackState == Player.STATE_BUFFERING) {
                                 saveWatchProgressIfNeeded()
                             } else {
-                                val action = trackingActionForNonPlayingState(playbackState)
-                                if (playbackState == Player.STATE_ENDED) {
-                                    scope.launch(Dispatchers.IO) {
-                                        if (action == TrackingScrobbleAction.STOP) emitStopScrobbleForCurrentProgress()
-                                        saveWatchProgress()
-                                    }
-                                } else {
-                                    when (action) {
-                                        TrackingScrobbleAction.PAUSE -> emitPauseScrobbleForCurrentProgress()
-                                        TrackingScrobbleAction.STOP -> emitStopScrobbleForCurrentProgress()
-                                        TrackingScrobbleAction.START, null -> Unit
-                                    }
-                                    saveWatchProgress()
+                                when (trackingActionForNonPlayingState(playbackState)) {
+                                    TrackingScrobbleAction.PAUSE -> runCatching { emitPauseScrobbleForCurrentProgress() }
+                                    TrackingScrobbleAction.STOP -> runCatching { emitStopScrobbleForCurrentProgress() }
+                                    TrackingScrobbleAction.START, null -> Unit
                                 }
+                                runCatching { saveWatchProgress() }
                             }
                         }
                         refreshStableProgressResetGate()

@@ -103,6 +103,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.nuvio.tv.core.image.customPosterFallback
 import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.TitleRating
@@ -2570,49 +2571,22 @@ private fun NdPortraitRecommendationsRow(
                             onClick = { onClick(item) }
                         )
                 ) {
-                    val posterUrl = item.rawPosterUrl?.takeIf { it.isNotBlank() } ?: item.poster?.takeIf { it.isNotBlank() } ?: item.background
+                    val posterUrl = item.poster?.takeIf { it.isNotBlank() } ?: item.rawPosterUrl?.takeIf { it.isNotBlank() }
+                    val fallbackVertical = item.rawPosterUrl?.takeIf { it.isNotBlank() && it != posterUrl }
                     if (posterUrl != null) {
                         AsyncImage(
-                            model = remember(context, posterUrl) {
-                                ImageRequest.Builder(context).data(posterUrl).size(320, 480).crossfade(true).build()
+                            model = remember(context, posterUrl, fallbackVertical) {
+                                ImageRequest.Builder(context)
+                                    .data(posterUrl)
+                                    .customPosterFallback(posterUrl, fallbackVertical)
+                                    .size(320, 480)
+                                    .crossfade(false)
+                                    .build()
                             },
                             contentDescription = item.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.55f to Color.Transparent,
-                                    1f to Color.Black.copy(alpha = 0.85f)
-                                )
-                            )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = item.name,
-                            color = Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        item.releaseInfo?.trim()?.take(4)?.takeIf { it.length == 4 }?.let { yr ->
-                            Text(
-                                text = yr,
-                                color = Color.White.copy(alpha = 0.72f),
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
-                        }
                     }
                 }
             }

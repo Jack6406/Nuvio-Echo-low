@@ -627,7 +627,7 @@ private fun PlayerScreenContent(
             // Wait for AnimatedVisibility animation to complete before focusing play/pause button
             kotlinx.coroutines.delay(250)
             try {
-                playPauseFocusRequester.requestFocus()
+                runCatching { playPauseFocusRequester.requestFocus() }
             } catch (e: Exception) {
                 // Focus requester may not be ready yet
             }
@@ -637,7 +637,7 @@ private fun PlayerScreenContent(
             val nextEpisodeVisible = uiState.postPlayMode is PostPlayMode.AutoPlay
             if (!skipVisible && !nextEpisodeVisible) {
                 try {
-                    containerFocusRequester.requestFocus()
+                    runCatching { containerFocusRequester.requestFocus() }
                 } catch (e: Exception) {
                     // Focus requester may not be ready yet
                 }
@@ -649,7 +649,7 @@ private fun PlayerScreenContent(
     // Initial focus on container - the LaunchedEffect above will handle focusing controls
     LaunchedEffect(Unit) {
         if (uiState.error == null) {
-            containerFocusRequester.requestFocus()
+            runCatching { containerFocusRequester.requestFocus() }
         }
     }
     LaunchedEffect(uiState.showSubtitleDelayOverlay) {
@@ -1014,17 +1014,17 @@ private fun PlayerScreenContent(
                                     viewModel.onEvent(PlayerEvent.OnToggleControls)
                                 } else {
                                     try {
-                                        progressBarFocusRequester.requestFocus()
+                                        runCatching { progressBarFocusRequester.requestFocus() }
                                     } catch (_: Exception) {
                                         val skipVisible = skipButtonActuallyVisible
                                         if (skipVisible) {
                                             try {
-                                                skipIntroFocusRequester.requestFocus()
+                                                runCatching { skipIntroFocusRequester.requestFocus() }
                                             } catch (_: Exception) {
                                             }
                                         } else if (uiState.postPlayMode is PostPlayMode.AutoPlay) {
                                             try {
-                                                nextEpisodeFocusRequester.requestFocus()
+                                                runCatching { nextEpisodeFocusRequester.requestFocus() }
                                             } catch (_: Exception) {
                                             }
                                         } else {
@@ -2974,7 +2974,7 @@ private fun ControlButton(
                     keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
                 ) {
                     try {
-                        upFocusRequester.requestFocus()
+                        runCatching { upFocusRequester.requestFocus() }
                     } catch (_: Exception) {}
                     true
                 } else if (
@@ -3175,7 +3175,7 @@ private fun ProgressBar(
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
                             if (downFocusRequester != null) {
                                 try {
-                                    downFocusRequester.requestFocus()
+                                    runCatching { downFocusRequester.requestFocus() }
                                 } catch (_: Exception) {
                                 }
                                 true
@@ -3186,7 +3186,7 @@ private fun ProgressBar(
                         KeyEvent.KEYCODE_DPAD_UP -> {
                             if (upFocusRequester != null) {
                                 try {
-                                    upFocusRequester.requestFocus()
+                                    runCatching { upFocusRequester.requestFocus() }
                                 } catch (_: Exception) {
                                 }
                                 true
@@ -3816,7 +3816,7 @@ private fun LoadingIssueReportAction(
     val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
     Column(
         modifier = modifier
