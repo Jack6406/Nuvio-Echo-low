@@ -2,6 +2,7 @@ package com.nuvio.tv.data.repository
 
 import com.nuvio.tv.core.trakt.traktBestBackdropUrl
 import com.nuvio.tv.core.trakt.traktBestLandscapeUrl
+import com.nuvio.tv.core.trakt.traktBestPosterUrl
 import com.nuvio.tv.core.trakt.traktBestLogoUrl
 import com.nuvio.tv.data.remote.api.TraktApi
 import com.nuvio.tv.data.remote.dto.trakt.TraktIdsDto
@@ -265,7 +266,7 @@ private fun toMetaPreviewInternal(
     val contentId = normalizeContentId(ids, fallback = fallbackId)
     if (contentId.isBlank()) return null
 
-    val poster = imagesValue.traktBestLandscapeUrl()
+    val poster = imagesValue.traktBestPosterUrl() ?: imagesValue.traktBestLandscapeUrl()
     val background = imagesValue.traktBestBackdropUrl()
     val logo = imagesValue.traktBestLogoUrl()
     val releaseInfo = year?.toString() ?: extractYear(releaseDate)?.toString()
@@ -276,7 +277,7 @@ private fun toMetaPreviewInternal(
         rawType = rawType,
         name = normalizedTitle,
         poster = poster,
-        posterShape = PosterShape.LANDSCAPE,
+        posterShape = PosterShape.POSTER,
         background = background,
         logo = logo,
         description = overview?.trim()?.takeIf { it.isNotBlank() },
