@@ -446,7 +446,7 @@ internal fun StreamSourcesSidePanel(
                                 }
                             }
                     ) {
-                        val runtimeMinutes = (uiState.duration / 60_000L).toInt().takeIf { it > 0 }
+                        val runtimeMinutes: Int? = null
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->
