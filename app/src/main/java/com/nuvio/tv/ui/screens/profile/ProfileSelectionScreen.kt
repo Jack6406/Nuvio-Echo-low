@@ -889,7 +889,8 @@ private fun ProfilePosterWallBackdrop(
                 val request = remember(context, targetUrl) {
                     coil3.request.ImageRequest.Builder(context)
                         .data(targetUrl)
-                        .memoryCacheKey("profile_cw_backdrop_$targetUrl")
+                        .size(1280, 720)
+                        .memoryCacheKey("profile_cw_backdrop_720p_$targetUrl")
                         .build()
                 }
                 coil3.compose.AsyncImage(

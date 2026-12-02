@@ -99,22 +99,83 @@ object AutoPlayPreferences {
     private fun isLikelyVc1(stream: Stream): Boolean =
         VC1.containsMatchIn(text(stream))
 
+    private fun isLikelyAv1(stream: Stream): Boolean =
+        AV1.containsMatchIn(text(stream))
+
+    private fun isDolbyVisionOnly(rawText: String): Boolean {
+        val hasDv = DOLBY_VISION.containsMatchIn(rawText)
+        if (!hasDv) return false
+        val hasHdrFallback = HDR10_FALLBACK.containsMatchIn(rawText)
+        return !hasHdrFallback
+    }
+
     /**
-     * Ranks [streams] so that:
-     * 1. Cached Debrid / direct playable HTTP streams always come before uncached/P2P torrents.
-     * 2. Exact 1080p (`StreamQuality.P1080`) streams always come first (distance 0), followed by nearest quality.
-     * 3. Standard hardware-seekable codecs (HEVC / AVC) come before legacy VC-1 streams.
-     * 4. Within the same quality bucket (e.g. all cached 1080p streams), streams are sorted strictly by
-     *    LARGEST file size in bytes descending (`sizeOf(stream)`), so the largest 1080p cached file ALWAYS wins.
-     * 5. Secondary preference score breaks any exact byte-size ties.
+     * Extracts the scene/P2P release group tag (e.g. "FLUX", "NTb", "BYOR", "FraMeSToR") from a stream's
+     * filename/title/description for Smart "Same Release Group" Auto-Next matching.
      */
-    fun rank(streams: List<Stream>, selected: Set<String>): List<Stream> {
+    fun extractReleaseGroup(stream: Stream): String? {
+        val candidates = listOfNotNull(
+            stream.behaviorHints?.filename,
+            stream.clientResolve?.filename,
+            stream.clientResolve?.stream?.raw?.filename,
+            stream.clientResolve?.torrentName,
+            stream.debridCacheStatus?.cachedName,
+            stream.title,
+            stream.description,
+            stream.name
+        )
+        for (candidate in candidates) {
+            extractReleaseGroupFromText(candidate)?.let { return it }
+        }
+        return null
+    }
+
+    fun extractReleaseGroupFromText(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        for (line in lines) {
+            val cleaned = line
+                .replace(VIDEO_EXT, "")
+                .replace(BRACKET_SUFFIX, "")
+                .trim()
+            val match = RELEASE_GROUP_REGEX.findAll(cleaned).lastOrNull()
+            val tag = match?.groupValues?.getOrNull(1)?.trim()
+            if (!tag.isNullOrBlank() && tag.length in 2..20 && tag.lowercase() !in IGNORED_GROUP_TOKENS) {
+                return tag
+            }
+        }
+        return null
+    }
+
+    /**
+     * Ranks [streams] using a hardware-aware "Best 1080p" profile tuned for
+     * Amazon Fire TV Stick 3rd Gen (1 GB RAM) + XGIMI Elfin Flip (1080p HDR10 projector):
+     * 1. Cached Debrid / direct playable HTTP streams always come before uncached/P2P torrents.
+     * 2. Exact 1080p (`StreamQuality.P1080`) comes first, followed by nearest resolution.
+     * 3. Hardware-compatible codecs (HEVC/AVC) & HDR10/SDR come ahead of unsupported AV1, VC-1, or DV-only (Profile 5).
+     * 4. Within cached 1080p streams, scores by Best Match:
+     *    - Optional Smart Auto-Next bonus when bingeGroup or release group matches the previous episode.
+     *    - High-quality size/bitrate curve with a generous high ceiling (movies 8–28 GB top tier, up to 40 GB supported;
+     *      episodes 2–8 GB top tier, up to 14 GB supported).
+     *    - Compatible audio (DD+/EAC3, AC3, AAC) rewarded over lossless-only TrueHD/DTS-HD MA for smooth stereo downmix.
+     *    - Trusted source (BluRay / WEB-DL / Remux over WEBRip / HDTV).
+     * 5. Larger file size breaks equal-score ties.
+     */
+    fun rank(
+        streams: List<Stream>,
+        selected: Set<String>,
+        preferredReleaseGroup: String? = null,
+        preferredBingeGroup: String? = null,
+        isEpisode: Boolean = false
+    ): List<Stream> {
         if (streams.isEmpty()) return streams
         val effectiveSelected = (selected - Pill.SMALLEST.key) + setOf(Pill.Q1080.key, Pill.LARGEST.key)
         val pills = effectiveSelected.mapNotNull(Pill::of).toSet()
         val nonCamPool = streams.filterNot { CAM.containsMatchIn(text(it)) }
         val pool = nonCamPool.ifEmpty { streams }
         val targetQualities = listOf(StreamQuality.P1080)
+        val normalizedPrefGroup = preferredReleaseGroup?.trim()?.takeIf { it.isNotEmpty() }
+        val normalizedPrefBinge = preferredBingeGroup?.trim()?.takeIf { it.isNotEmpty() }
 
         return pool.withIndex()
             .sortedWith(
@@ -122,29 +183,118 @@ object AutoPlayPreferences {
                     .thenBy { isUncachedOrDownload(it.value) }
                     .thenBy { distance(StreamQualityParser.parse(it.value), targetQualities) }
                     .thenBy { isLowQuality(it.value) }
-                    .thenBy { isLikelyVc1(it.value) }
+                    .thenBy { isLikelyAv1(it.value) || isLikelyVc1(it.value) }
+                    .thenBy { isDolbyVisionOnly(text(it.value)) }
+                    .thenByDescending {
+                        best1080pScore(
+                            stream = it.value,
+                            pills = pills,
+                            preferredReleaseGroup = normalizedPrefGroup,
+                            preferredBingeGroup = normalizedPrefBinge,
+                            isEpisode = isEpisode
+                        )
+                    }
                     .thenByDescending { entry -> sizeOf(entry.value) ?: -1L }
-                    .thenByDescending { score(it.value, pills) }
                     .thenBy { it.index }
             )
             .map { it.value }
     }
 
-    /** How well [stream] fits: each picked group it matches counts, quality most of all. */
-    private fun score(stream: Stream, pills: Set<Pill>): Int {
+    /** Hardware-aware Best 1080p score for Fire TV Stick 3rd Gen + XGIMI Elfin Flip 1080p HDR10. */
+    fun best1080pScore(
+        stream: Stream,
+        pills: Set<Pill> = emptySet(),
+        preferredReleaseGroup: String? = null,
+        preferredBingeGroup: String? = null,
+        isEpisode: Boolean = false
+    ): Int {
         var score = 0
-        val text by lazy { text(stream) }
+        val rawText = text(stream)
         val quality = StreamQualityParser.parse(stream)
         if (quality == StreamQuality.P1080) score += 1000
-        if (BLURAY.containsMatchIn(text)) score += 25
-        if (REMUX.containsMatchIn(text)) score += 15
+
+        // 1. Smart "Same Release Group" Auto-Next bonus
+        if (!preferredBingeGroup.isNullOrBlank()) {
+            val bg = stream.behaviorHints?.bingeGroup?.trim()
+            if (!bg.isNullOrBlank() && bg.equals(preferredBingeGroup, ignoreCase = true)) {
+                score += 220
+            }
+        }
+        if (!preferredReleaseGroup.isNullOrBlank()) {
+            val group = extractReleaseGroup(stream)
+            if (!group.isNullOrBlank() && group.equals(preferredReleaseGroup, ignoreCase = true)) {
+                score += 180
+            }
+        }
+
+        // 2. Codec compatibility (Fire TV Stick 3rd Gen: HEVC & AVC hardware decoded; no AV1 hardware decode)
+        when {
+            AV1.containsMatchIn(rawText) -> score -= 300
+            VC1.containsMatchIn(rawText) -> score -= 280
+            HEVC.containsMatchIn(rawText) -> score += 60
+            AVC.containsMatchIn(rawText) -> score += 50
+        }
+
+        // 3. Dynamic range (XGIMI Elfin Flip: 1080p HDR10 + SDR; no Dolby Vision)
+        val hasDv = DOLBY_VISION.containsMatchIn(rawText)
+        val hasHdr10 = HDR10_FALLBACK.containsMatchIn(rawText)
+        when {
+            hasDv && !hasHdr10 -> score -= 240 // DV Profile 5 causes purple/green tint on Elfin Flip
+            hasHdr10 && !hasDv -> score += 45  // Native HDR10 supported cleanly
+            hasDv && hasHdr10 -> score += 25   // Hybrid DV+HDR10 falls back to HDR10
+            else -> score += 35                // Clean SDR
+        }
+
+        // 4. Audio compatibility (projector speakers / Bluetooth earbuds stereo downmix)
+        val hasCompatibleAudio = COMPATIBLE_AUDIO.containsMatchIn(rawText)
+        val hasLosslessAudio = LOSSLESS_AUDIO.containsMatchIn(rawText)
+        when {
+            DDP_EAC3.containsMatchIn(rawText) -> score += 45
+            hasCompatibleAudio -> score += 35
+            hasLosslessAudio -> score -= 30 // Lossless-only TrueHD/DTS-HD MA adds software decode overhead
+        }
+
+        // 5. Source pedigree
+        when {
+            BLURAY.containsMatchIn(rawText) && !REMUX.containsMatchIn(rawText) -> score += 55
+            WEB_DL.containsMatchIn(rawText) -> score += 50
+            REMUX.containsMatchIn(rawText) -> score += 45
+            WEB.containsMatchIn(rawText) -> score += 20
+        }
+
+        // 6. High-quality file size curve (higher movie ceiling per user preference)
+        val bytes = sizeOf(stream)
+        if (bytes != null && bytes > 0L) {
+            val gb = bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
+            score += if (isEpisode) {
+                when {
+                    gb in 2.0..8.0 -> 120 + ((gb - 2.0) / 6.0 * 35.0).toInt()
+                    gb > 8.0 && gb <= 14.0 -> 115
+                    gb in 1.0..2.0 -> 90
+                    gb > 14.0 -> 70
+                    gb in 0.45..1.0 -> 45
+                    else -> -40
+                }
+            } else {
+                when {
+                    gb in 8.0..28.0 -> 120 + ((gb - 8.0) / 20.0 * 45.0).toInt()
+                    gb > 28.0 && gb <= 40.0 -> 130
+                    gb in 4.0..8.0 -> 95
+                    gb > 40.0 -> 80
+                    gb in 2.0..4.0 -> 55
+                    gb in 1.2..2.0 -> 20
+                    else -> -40
+                }
+            }
+        }
+
+        // 7. Respect any explicit user preference pills as tie-breakers
         pills.firstOrNull { it.group == Group.CODEC }?.let { pill ->
-            if ((if (pill == Pill.HEVC) HEVC else AVC).containsMatchIn(text)) score += 10
+            if ((if (pill == Pill.HEVC) HEVC else AVC).containsMatchIn(rawText)) score += 10
         }
         pills.firstOrNull { it.group == Group.PICTURE }?.let { pill ->
-            if (HDR.containsMatchIn(text) == (pill == Pill.HDR)) score += 10
+            if (HDR.containsMatchIn(rawText) == (pill == Pill.HDR)) score += 10
         }
-        if (ATMOS_DTS.containsMatchIn(text)) score += 5
         return score
     }
 
@@ -235,7 +385,23 @@ object AutoPlayPreferences {
     private val THOUSANDS_COMMA = Regex("^\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?$")
     private val CAM = Regex("(?<![a-z0-9])(cam|camrip|hdcam|ts|hdts|telesync|tc|telecine)(?![a-z0-9])", RegexOption.IGNORE_CASE)
     private val VC1 = Regex("(?<![a-z0-9])vc[- .]?1(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val AV1 = Regex("(?<![a-z0-9])av1(?![a-z0-9])", RegexOption.IGNORE_CASE)
     private val HEVC = Regex("(?<![a-z0-9])(hevc|x265|h\\.?265)(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val DOLBY_VISION = Regex("(?<![a-z0-9])(dv|dovi|dolby[ ._-]?vision)(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val HDR10_FALLBACK = Regex("(?<![a-z0-9])(hdr10\\+|hdr10plus|hdr10|hdr|hlg)(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val WEB_DL = Regex("(?<![a-z0-9])web[ ._-]?dl(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val DDP_EAC3 = Regex("(?<![a-z0-9])(ddp|dd\\+|e-?ac-?3|eac3)(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val COMPATIBLE_AUDIO = Regex("(?<![a-z0-9])(ddp|dd\\+|e-?ac-?3|eac3|ac-?3|dd5\\.?1|aac|opus)(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val LOSSLESS_AUDIO = Regex("(?<![a-z0-9])(truehd|dts-?hd|dts-?x|flac|lpcm)(?![a-z0-9])", RegexOption.IGNORE_CASE)
+    private val VIDEO_EXT = Regex("\\.(mkv|mp4|avi|mov|m2ts|ts|webm)$", RegexOption.IGNORE_CASE)
+    private val BRACKET_SUFFIX = Regex("\\s*\\[[^\\]]*\\]\\s*$")
+    private val RELEASE_GROUP_REGEX = Regex("-([A-Za-z][A-Za-z0-9]{1,19})(?:\\b|$)")
+    private val IGNORED_GROUP_TOKENS = setOf(
+        "dl", "rip", "hd", "ma", "x", "10bit", "8bit", "hdr", "hdr10", "dv", "dovi",
+        "hevc", "avc", "x264", "x265", "h264", "h265", "av1", "aac", "ac3", "eac3",
+        "ddp", "atmos", "truehd", "dts", "bluray", "remux", "web", "webdl", "webrip",
+        "hdtv", "1080p", "2160p", "720p", "4k", "dual", "multi", "eng", "hindi", "proper", "repack"
+    )
     private val AVC = Regex("(?<![a-z0-9])(avc|x264|h\\.?264)(?![a-z0-9])", RegexOption.IGNORE_CASE)
     private val HDR = Regex("(?<![a-z0-9])(hdr|hdr10|hdr10\\+|hdr10plus|dv|dovi|dolby ?vision)(?![a-z0-9])", RegexOption.IGNORE_CASE)
     private val REMUX = Regex("(?<![a-z0-9])remux(?![a-z0-9])", RegexOption.IGNORE_CASE)

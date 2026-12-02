@@ -133,7 +133,9 @@ object StreamAutoPlaySelector {
         preferredBingeGroup: String? = null,
         preferBingeGroupInSelection: Boolean = true,
         bingeGroupOnly: Boolean = false,
-        preferences: Set<String> = emptySet()
+        preferences: Set<String> = emptySet(),
+        preferredReleaseGroup: String? = null,
+        isEpisode: Boolean = false
     ): Stream? {
         if (streams.isEmpty()) return null
 
@@ -144,7 +146,30 @@ object StreamAutoPlaySelector {
         val playableCandidates = candidateStreams.filter { isPlayable(it) }
         if (playableCandidates.isEmpty()) return null
 
-        if (bingeGroupOnly) return null
+        val normalizedBinge = preferredBingeGroup?.trim()?.takeIf { it.isNotEmpty() && preferBingeGroupInSelection }
+        val normalizedReleaseGroup = preferredReleaseGroup?.trim()?.takeIf { it.isNotEmpty() }
+
+        if (bingeGroupOnly) {
+            if (normalizedBinge == null && normalizedReleaseGroup == null) return null
+            val matched = playableCandidates.filter { candidate ->
+                val bingeMatch = normalizedBinge != null &&
+                    candidate.behaviorHints?.bingeGroup?.trim()?.equals(normalizedBinge, ignoreCase = true) == true
+                val groupMatch = normalizedReleaseGroup != null &&
+                    AutoPlayPreferences.extractReleaseGroup(candidate)?.equals(normalizedReleaseGroup, ignoreCase = true) == true
+                bingeMatch || groupMatch
+            }
+            if (matched.isEmpty()) return null
+            val effectivePrefs = (preferences - AutoPlayPreferences.Pill.SMALLEST.key) +
+                setOf(AutoPlayPreferences.Pill.Q1080.key, AutoPlayPreferences.Pill.LARGEST.key)
+            clearManualSelection()
+            return AutoPlayPreferences.rank(
+                streams = matched,
+                selected = effectivePrefs,
+                preferredReleaseGroup = normalizedReleaseGroup,
+                preferredBingeGroup = normalizedBinge,
+                isEpisode = isEpisode
+            ).firstOrNull()
+        }
 
         if (mode == StreamAutoPlayMode.MANUAL) return null
 
@@ -152,6 +177,12 @@ object StreamAutoPlaySelector {
             setOf(AutoPlayPreferences.Pill.Q1080.key, AutoPlayPreferences.Pill.LARGEST.key)
 
         clearManualSelection()
-        return AutoPlayPreferences.rank(playableCandidates, effectivePrefs).firstOrNull()
+        return AutoPlayPreferences.rank(
+            streams = playableCandidates,
+            selected = effectivePrefs,
+            preferredReleaseGroup = normalizedReleaseGroup,
+            preferredBingeGroup = normalizedBinge,
+            isEpisode = isEpisode
+        ).firstOrNull()
     }
 }

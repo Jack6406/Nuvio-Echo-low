@@ -603,10 +603,12 @@ private fun EpisodesListView(
                             uiState.episodeWatchProgressMap[episodeKey]?.isCompleted() == true ||
                             uiState.watchedEpisodeKeys.contains(episodeKey)
                         )
+                        val episodeImdbRating = episodeKey?.let { uiState.episodeImdbRatings[it] }?.takeIf { it > 0.0 }
                         EpisodeItem(
                             episode = episode,
                             isCurrent = isCurrent,
                             isWatched = isWatched,
+                            imdbRating = episodeImdbRating,
                             blurUnwatched = uiState.blurUnwatchedEpisodes,
                             focusRequester = episodesFocusRequester,
                             requestInitialFocus = requestInitialFocus,
@@ -693,6 +695,7 @@ private fun EpisodeItem(
     episode: Video,
     isCurrent: Boolean,
     isWatched: Boolean = false,
+    imdbRating: Double? = null,
     blurUnwatched: Boolean = false,
     focusRequester: FocusRequester,
     requestInitialFocus: Boolean,
@@ -872,12 +875,51 @@ private fun EpisodeItem(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                if (formattedDate != null) {
-                    Text(
-                        text = formattedDate,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NuvioTheme.extendedColors.textTertiary
-                    )
+                if (formattedDate != null || imdbRating != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (imdbRating != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color.Black.copy(alpha = 0.45f))
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                            ) {
+                                AsyncImage(
+                                    model = remember(context) {
+                                        ImageRequest.Builder(context)
+                                            .data(R.raw.imdb_logo_2016)
+                                            .size(48, 26)
+                                            .crossfade(false)
+                                            .build()
+                                    },
+                                    contentDescription = "IMDb",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .width(22.dp)
+                                        .height(12.dp)
+                                )
+                                Text(
+                                    text = String.format(java.util.Locale.US, "%.1f", imdbRating),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFF5C518)
+                                )
+                            }
+                        }
+                        if (formattedDate != null) {
+                            Text(
+                                text = formattedDate,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NuvioTheme.extendedColors.textTertiary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
 
                 episode.overview?.takeIf { it.isNotBlank() }?.let {

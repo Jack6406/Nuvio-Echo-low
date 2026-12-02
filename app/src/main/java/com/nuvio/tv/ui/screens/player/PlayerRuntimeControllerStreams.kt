@@ -1244,6 +1244,13 @@ internal fun PlayerRuntimeController.selectEpisodeFromPanel(video: Video) {
             .map { it.displayName }.toSet()
         val bingeGroup = currentStreamBingeGroup
             ?.takeIf { playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode }
+        val currentReleaseGroup = com.nuvio.tv.core.player.AutoPlayPreferences.extractReleaseGroupFromText(
+            listOfNotNull(
+                _uiState.value.currentStreamTitle,
+                _uiState.value.currentStreamDescription,
+                _uiState.value.currentStreamName
+            ).joinToString("\n")
+        )
 
         fun select(streams: List<Stream>, bingeGroupOnly: Boolean): Stream? =
             StreamAutoPlaySelector.selectAutoPlayStream(
@@ -1257,7 +1264,9 @@ internal fun PlayerRuntimeController.selectEpisodeFromPanel(video: Video) {
                 selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
                 preferredBingeGroup = bingeGroup,
                 preferBingeGroupInSelection = bingeGroup != null,
-                bingeGroupOnly = bingeGroupOnly
+                bingeGroupOnly = bingeGroupOnly,
+                preferredReleaseGroup = currentReleaseGroup,
+                isEpisode = true
             )
 
         fun streamsForVideo(): List<Stream> =
@@ -2195,6 +2204,14 @@ private suspend fun PlayerRuntimeController.findNextEpisodeStream(
     // finishes, so the waiting code below resumes without polling.
     val searchSettled = CompletableDeferred<Unit>()
 
+    val currentReleaseGroupForNext = com.nuvio.tv.core.player.AutoPlayPreferences.extractReleaseGroupFromText(
+        listOfNotNull(
+            _uiState.value.currentStreamTitle,
+            _uiState.value.currentStreamDescription,
+            _uiState.value.currentStreamName
+        ).joinToString("\n")
+    )
+
     fun trySelectStream(data: List<AddonStreams>): Stream? {
         val orderedStreams = StreamAutoPlaySelector.orderAddonStreams(data, installedAddonOrder)
         val allStreams = orderedStreams.flatMap { it.streams }
@@ -2213,12 +2230,14 @@ private suspend fun PlayerRuntimeController.findNextEpisodeStream(
                 null
             },
             preferBingeGroupInSelection = playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode,
-            bingeGroupOnly = bingeGroupOnlyManualMode
+            bingeGroupOnly = bingeGroupOnlyManualMode,
+            preferredReleaseGroup = currentReleaseGroupForNext,
+            isEpisode = true
         )
     }
 
     fun tryBingeGroupOnly(data: List<AddonStreams>): Stream? {
-        if (currentStreamBingeGroup == null || !playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode) return null
+        if ((currentStreamBingeGroup == null && currentReleaseGroupForNext == null) || !playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode) return null
         val orderedStreams = StreamAutoPlaySelector.orderAddonStreams(data, installedAddonOrder)
         val allStreams = orderedStreams.flatMap { it.streams }
         return StreamAutoPlaySelector.selectAutoPlayStream(
@@ -2232,7 +2251,9 @@ private suspend fun PlayerRuntimeController.findNextEpisodeStream(
             selectedPlugins = effectiveSelectedPlugins,
             preferredBingeGroup = currentStreamBingeGroup,
             preferBingeGroupInSelection = true,
-            bingeGroupOnly = true
+            bingeGroupOnly = true,
+            preferredReleaseGroup = currentReleaseGroupForNext,
+            isEpisode = true
         )
     }
 

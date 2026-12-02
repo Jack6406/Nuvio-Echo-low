@@ -82,9 +82,11 @@ class ProfileSelectionViewModel @Inject constructor(
         focusedProfileIdFlow,
         profileManager.activeProfileId
     ) { focused, active ->
-        focused ?: active
-    }.distinctUntilChanged().flatMapLatest { pid ->
-        watchProgressPreferences.observeAllProgress(pid)
+        (focused ?: active) to active
+    }.distinctUntilChanged().flatMapLatest { (pid, activePid) ->
+        watchProgressPreferences.observeAllProgress(pid).map { list ->
+            Triple(pid, activePid, list)
+        }
     }
 
     val backdropPosters: StateFlow<List<String>> = combine(
@@ -93,7 +95,7 @@ class ProfileSelectionViewModel @Inject constructor(
         watchProgressRepository.continueWatching,
         com.nuvio.tv.data.local.CustomBackdropStore.reactiveOverrides,
         combine(libraryRepository.libraryItems, fetchedMetaBackdrops) { lib, fetched -> lib to fetched }
-    ) { profileProgressList, allProgressList, cwList, customOverrides, (libraryItems, fetchedMap) ->
+    ) { (focusedPid, activePid, profileProgressList), allProgressList, cwList, customOverrides, (libraryItems, fetchedMap) ->
         val imdbRegex = Regex("(tt\\d{5,12})")
         fun resolveBackdropUrl(
             backdropUrl: String?,
@@ -153,10 +155,15 @@ class ProfileSelectionViewModel @Inject constructor(
             return posterUrl?.trim()?.takeIf { it.isNotBlank() }
         }
 
-        // Combine all sources of progress and sort strictly by lastWatched descending so the true
-        // most recently watched item (whether mid-playback or completed for Next Up) always wins.
-        val mergedProgress = (profileProgressList + allProgressList + cwList)
-            .sortedByDescending { it.lastWatched }
+        // Strictly scope Continue Watching backdrops to the focused profile so each profile shows
+        // its own Continue Watching backdrop without leaking the active profile's items.
+        val isActiveProfile = focusedPid == activePid
+        val mergedProgress = if (isActiveProfile) {
+            (profileProgressList + allProgressList + cwList)
+                .sortedByDescending { it.lastWatched }
+        } else {
+            profileProgressList.sortedByDescending { it.lastWatched }
+        }
 
         val latestProgressBackdrop = mergedProgress.firstNotNullOfOrNull { wp ->
             resolveBackdropUrl(
@@ -169,18 +176,21 @@ class ProfileSelectionViewModel @Inject constructor(
         }
 
         val primaryBackdrop = latestProgressBackdrop
-            ?: libraryItems.firstNotNullOfOrNull { item ->
-                resolveBackdropUrl(
-                    backdropUrl = item.background,
-                    posterUrl = item.poster,
-                    rawId = item.id,
-                    videoId = item.id,
-                    contentType = item.type
-                )
+            ?: if (isActiveProfile) {
+                libraryItems.firstNotNullOfOrNull { item ->
+                    resolveBackdropUrl(
+                        backdropUrl = item.background,
+                        posterUrl = item.poster,
+                        rawId = item.id,
+                        videoId = item.id,
+                        contentType = item.type
+                    )
+                }
+            } else {
+                null
             }
-            ?: "https://images.metahub.space/background/large/tt15239678/img"
 
-        listOf(primaryBackdrop)
+        listOfNotNull(primaryBackdrop)
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,

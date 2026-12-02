@@ -214,9 +214,9 @@ internal fun StreamSourcesSidePanel(
             // first source, which can be a donation link.
             .ignoreHeldSelect()
             .fillMaxHeight()
-            .width(520.dp)
+            .width(540.dp)
             .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .background(Color(0xFF0C0E14))
     ) {
         Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
             Row(
@@ -446,11 +446,13 @@ internal fun StreamSourcesSidePanel(
                                 }
                             }
                     ) {
+                        val runtimeMinutes = (uiState.duration / 60_000L).toInt().takeIf { it > 0 }
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->
                             StreamItem(
                                 stream = stream,
+                                runtimeMinutes = runtimeMinutes,
                                 focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
                                 isCurrentStream = index == currentStreamIndex,
                                 showFileSizeBadges = uiState.showFileSizeBadges,

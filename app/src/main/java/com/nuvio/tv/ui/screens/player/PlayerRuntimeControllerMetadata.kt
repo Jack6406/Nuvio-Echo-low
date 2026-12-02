@@ -163,22 +163,37 @@ internal suspend fun PlayerRuntimeController.fetchPlayerHeaderRatings(id: String
             }
         }
     } else {
-        val season = currentSeason ?: return
-        val episode = currentEpisode ?: return
+        val season = currentSeason
+        val episode = currentEpisode
         val combinedIds = listOfNotNull(id, currentVideoId, _uiState.value.backdrop).joinToString(" ")
         val imdbId = Regex("(tt\\d{5,12})").find(combinedIds)?.groupValues?.get(1)
         val tmdbId = id.substringAfter("tmdb:", "").substringBefore(':').toIntOrNull()
             ?: runCatching { tmdbService.ensureTmdbId(id, type)?.toIntOrNull() }.getOrNull()
 
-        val epRating = runCatching {
+        val ratingsMap = runCatching {
             imdbEpisodeRatingsRepository?.getEpisodeRatings(
                 imdbId = imdbId,
                 tmdbId = tmdbId
-            )?.get(season to episode)
-        }.getOrNull()?.takeIf { it > 0.0 }
+            )
+        }.getOrNull().orEmpty()
 
-        if (epRating != null && currentSeason == season && currentEpisode == episode) {
-            _uiState.update { it.copy(currentEpisodeImdbRating = epRating) }
+        val epRating = if (season != null && episode != null) {
+            ratingsMap[season to episode]?.takeIf { it > 0.0 }
+        } else {
+            null
+        }
+
+        if (ratingsMap.isNotEmpty() || epRating != null) {
+            _uiState.update { state ->
+                state.copy(
+                    episodeImdbRatings = if (ratingsMap.isNotEmpty()) ratingsMap else state.episodeImdbRatings,
+                    currentEpisodeImdbRating = if (epRating != null && currentSeason == season && currentEpisode == episode) {
+                        epRating
+                    } else {
+                        state.currentEpisodeImdbRating
+                    }
+                )
+            }
         }
     }
 }

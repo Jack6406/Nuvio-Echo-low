@@ -72,6 +72,7 @@ data class PlayerUiState(
     val mdbListRatings: com.nuvio.tv.domain.model.MDBListRatings? = null,
     val chapters: List<PlayerChapter> = emptyList(),
     val currentEpisodeImdbRating: Double? = null, // Current episode IMDb rating for TV series
+    val episodeImdbRatings: Map<Pair<Int, Int>, Double> = emptyMap(), // All episode IMDb ratings for in-player EpisodesSidePanel
     val contentType: String? = null,
     val currentStreamName: String? = null, // Name of the current stream source
     val currentStreamUrl: String? = null,
