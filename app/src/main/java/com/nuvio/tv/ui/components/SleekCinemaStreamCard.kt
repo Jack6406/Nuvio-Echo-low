@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,10 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -132,6 +127,7 @@ private val YOUR_MEDIA_REGEX = Regex("(?<![a-z0-9])(your[ ._-]?media|cloud|my[ .
 private val TORBOX_REGEX = Regex("(?<![a-z0-9])(torbox|tb\\+|tb[ ._-]?instant|\\[tb\\+?\\])(?![a-z0-9])", RegexOption.IGNORE_CASE)
 private val AUDIO_LANG_LINE_REGEX = Regex("(?:audio|🔊|🗣)\\s*[:\\-]?\\s*([^\\n|•]+)", RegexOption.IGNORE_CASE)
 private val SUB_LANG_LINE_REGEX = Regex("(?:subs?|subtitles?|💬)\\s*[:\\-]?\\s*([^\\n|•]+)", RegexOption.IGNORE_CASE)
+private val CHANNEL_ONLY_REGEX = Regex("^[\\d.\\s/ch]+$", RegexOption.IGNORE_CASE)
 
 internal fun parseSleekStreamMetadata(
     stream: Stream,
@@ -249,8 +245,14 @@ internal fun parseSleekStreamMetadata(
         null
     }
 
-    val audioLangs = AUDIO_LANG_LINE_REGEX.find(combined)?.groupValues?.getOrNull(1)?.trim()?.take(48)
-    val subLangs = SUB_LANG_LINE_REGEX.find(combined)?.groupValues?.getOrNull(1)?.trim()?.take(48)
+    val audioLangs = AUDIO_LANG_LINE_REGEX.find(combined)?.groupValues?.getOrNull(1)
+        ?.trim()
+        ?.takeIf { it.isNotBlank() && !CHANNEL_ONLY_REGEX.matches(it) }
+        ?.take(48)
+    val subLangs = SUB_LANG_LINE_REGEX.find(combined)?.groupValues?.getOrNull(1)
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?.take(48)
 
     val rawFilename = listOfNotNull(
         stream.behaviorHints?.filename,
@@ -308,33 +310,38 @@ internal fun SleekCinemaStreamCard(
     }
     var isFocused by remember { mutableStateOf(false) }
 
-    val cardShape = RoundedCornerShape(if (compact) 14.dp else 16.dp)
+    val cardShape = RoundedCornerShape(12.dp)
     val (tileBg, tileBorder, resTextColor, accentColor) = when (meta.qualityTier) {
         StreamQuality.P2160 -> QuadColor(
-            Color(0xFF2B2414),
-            Color(0xFF6B5320),
+            Color(0xFF2B2414).copy(alpha = 0.72f),
+            Color(0xFF8C6B28).copy(alpha = 0.75f),
             Color(0xFFF3C653),
             Color(0xFFF3C653)
         )
         StreamQuality.P1080 -> QuadColor(
-            Color(0xFF132236),
-            Color(0xFF284D7A),
+            Color(0xFF10243D).copy(alpha = 0.72f),
+            Color(0xFF3567A8).copy(alpha = 0.75f),
             Color(0xFF60A5FA),
             Color(0xFF60A5FA)
         )
         else -> QuadColor(
-            Color(0xFF1E2028),
-            Color(0xFF353947),
+            Color(0xFF1A1E28).copy(alpha = 0.65f),
+            Color.White.copy(alpha = 0.18f),
             Color(0xFFD1D5DB),
             Color(0xFF9CA3AF)
         )
     }
 
-    val containerBg = if (isFocused) Color(0xFF1C1F27) else Color(0xFF12141A)
+    // Transparent glass surface so backdrop artwork stays visible through the cards
+    val containerBg = if (isFocused) {
+        Color(0xFF141824).copy(alpha = 0.64f)
+    } else {
+        Color(0xFF0B0E16).copy(alpha = 0.42f)
+    }
     val borderColor = when {
-        isFocused -> Color.White.copy(alpha = 0.28f)
-        isCurrentStream -> Color(0xFF34D399).copy(alpha = 0.55f)
-        else -> Color.White.copy(alpha = 0.08f)
+        isFocused -> Color.White.copy(alpha = 0.42f)
+        isCurrentStream -> Color(0xFF34D399).copy(alpha = 0.65f)
+        else -> Color.White.copy(alpha = 0.13f)
     }
 
     Card(
@@ -365,7 +372,7 @@ internal fun SleekCinemaStreamCard(
             ),
         colors = CardDefaults.colors(
             containerColor = containerBg,
-            focusedContainerColor = Color(0xFF1C1F27)
+            focusedContainerColor = Color(0xFF141824).copy(alpha = 0.64f)
         ),
         shape = CardDefaults.shape(shape = cardShape),
         border = CardDefaults.border(
@@ -374,23 +381,23 @@ internal fun SleekCinemaStreamCard(
                 shape = cardShape
             ),
             focusedBorder = Border(
-                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.30f)),
+                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.48f)),
                 shape = cardShape
             )
         ),
-        scale = CardDefaults.scale(focusedScale = if (compact) 1.01f else 1.015f)
+        scale = CardDefaults.scale(focusedScale = 1.008f)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
         ) {
-            // Left vertical focus accent bar (Sleek Cinema signature detail)
+            // Slim left vertical focus accent bar
             Box(
                 modifier = Modifier
-                    .width(if (isFocused) 4.dp else 0.dp)
+                    .width(if (isFocused) 3.5.dp else 0.dp)
                     .fillMaxHeight()
-                    .padding(vertical = 10.dp)
+                    .padding(vertical = 7.dp)
                     .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
                     .background(accentColor)
             )
@@ -399,31 +406,31 @@ internal fun SleekCinemaStreamCard(
                 modifier = Modifier
                     .weight(1f)
                     .padding(
-                        horizontal = if (compact) 12.dp else 16.dp,
-                        vertical = if (compact) 11.dp else 14.dp
+                        horizontal = if (compact) 10.dp else 12.dp,
+                        vertical = if (compact) 7.dp else 8.dp
                     )
             ) {
-                // Primary row: [Resolution/Cached Tile] [Source + Chips] [Size + Bitrate]
+                // Compact primary row: [Resolution/Cached Tile] [Source + Chips] [Size + Bitrate]
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Resolution + Cache status tile
+                    // Compact Resolution + Cache status tile
                     Column(
                         modifier = Modifier
-                            .width(if (compact) 62.dp else 72.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .width(if (compact) 56.dp else 62.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(tileBg)
-                            .border(1.dp, tileBorder, RoundedCornerShape(10.dp))
-                            .padding(vertical = if (compact) 6.dp else 8.dp, horizontal = 4.dp),
+                            .border(1.dp, tileBorder, RoundedCornerShape(8.dp))
+                            .padding(vertical = 4.dp, horizontal = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Text(
                             text = meta.resolutionLabel,
                             color = resTextColor,
-                            fontSize = if (compact) 13.sp else 14.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
@@ -440,26 +447,26 @@ internal fun SleekCinemaStreamCard(
                         Text(
                             text = statusText,
                             color = statusColor,
-                            fontSize = if (compact) 8.5.sp else 9.sp,
+                            fontSize = 8.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.3.sp,
+                            letterSpacing = 0.2.sp,
                             maxLines = 1
                         )
                     }
 
-                    // Center: Source + release group + metadata badges
+                    // Center: Source + release group + inline chips
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = meta.sourceLine,
                                 color = Color.White,
-                                fontSize = if (compact) 13.5.sp else 15.sp,
+                                fontSize = if (compact) 12.5.sp else 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -468,8 +475,8 @@ internal fun SleekCinemaStreamCard(
                             if (!meta.releaseGroup.isNullOrBlank()) {
                                 Text(
                                     text = meta.releaseGroup,
-                                    color = Color(0xFF9CA3AF),
-                                    fontSize = if (compact) 11.5.sp else 12.5.sp,
+                                    color = Color(0xFFB4BCC8),
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1
                                 )
@@ -477,48 +484,48 @@ internal fun SleekCinemaStreamCard(
                             if (isCurrentStream) {
                                 SleekPillChip(
                                     text = "PLAYING",
-                                    bg = Color(0xFF103628),
+                                    bg = Color(0xFF103628).copy(alpha = 0.85f),
                                     fg = Color(0xFF34D399)
                                 )
                             } else if (isBestMatch && !compact) {
                                 SleekPillChip(
-                                    text = "BEST MATCH",
-                                    bg = Color(0xFF162D47),
-                                    fg = Color(0xFF60A5FA)
+                                    text = "BEST",
+                                    bg = Color(0xFF163559).copy(alpha = 0.85f),
+                                    fg = Color(0xFF7DD3FC)
                                 )
                             }
                         }
 
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             meta.hdrTag?.let {
                                 SleekPillChip(
                                     text = it,
-                                    bg = Color(0xFF332610),
+                                    bg = Color(0xFF332610).copy(alpha = 0.78f),
                                     fg = Color(0xFFF5B841)
                                 )
                             }
                             meta.audioTag?.let {
                                 SleekPillChip(
                                     text = it,
-                                    bg = Color(0xFF232630),
-                                    fg = Color(0xFFD1D5DB)
+                                    bg = Color.White.copy(alpha = 0.11f),
+                                    fg = Color(0xFFE5E7EB)
                                 )
                             }
                             meta.codecTag?.let {
                                 SleekPillChip(
                                     text = it,
-                                    bg = Color(0xFF232630),
-                                    fg = Color(0xFF9CA3AF)
+                                    bg = Color.White.copy(alpha = 0.09f),
+                                    fg = Color(0xFFCBD5E1)
                                 )
                             }
                             if (meta.isYourMedia) {
                                 SleekPillChip(
                                     text = "Your Media",
-                                    bg = Color(0xFF1F274A),
-                                    fg = Color(0xFF93A8FF)
+                                    bg = Color(0xFF233063).copy(alpha = 0.78f),
+                                    fg = Color(0xFF93B4FF)
                                 )
                             }
                         }
@@ -528,23 +535,23 @@ internal fun SleekCinemaStreamCard(
                     if (meta.fileSizeNumber != null) {
                         Column(
                             horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = meta.fileSizeNumber,
                                     color = Color.White,
-                                    fontSize = if (compact) 14.sp else 16.sp,
+                                    fontSize = if (compact) 13.sp else 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = meta.fileSizeUnit.orEmpty(),
-                                    color = Color(0xFF9CA3AF),
-                                    fontSize = if (compact) 10.sp else 11.sp,
+                                    color = Color(0xFFB4BCC8),
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.padding(bottom = 1.dp)
                                 )
@@ -552,8 +559,8 @@ internal fun SleekCinemaStreamCard(
                             meta.bitrateLabel?.let { bitrate ->
                                 Text(
                                     text = bitrate,
-                                    color = Color(0xFF8B92A0),
-                                    fontSize = if (compact) 10.5.sp else 11.5.sp,
+                                    color = Color(0xFF9CA3AF),
+                                    fontSize = 10.sp,
                                     maxLines = 1
                                 )
                             }
@@ -561,36 +568,37 @@ internal fun SleekCinemaStreamCard(
                     }
                 }
 
-                // Expanded drawer when focused (Play on OK!)
+                // Compact expanded drawer when focused (no bloated Play button — OK plays immediately)
                 AnimatedVisibility(
                     visible = isFocused,
-                    enter = fadeIn(tween(150)) + expandVertically(tween(170)),
-                    exit = fadeOut(tween(100)) + shrinkVertically(tween(120))
+                    enter = fadeIn(tween(130)) + expandVertically(tween(150)),
+                    exit = fadeOut(tween(90)) + shrinkVertically(tween(110))
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = if (compact) 10.dp else 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
+                            .padding(top = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(Color.White.copy(alpha = 0.08f))
+                                .background(Color.White.copy(alpha = 0.10f))
                         )
 
-                        if (!compact && (!meta.audioLanguages.isNullOrBlank() || !meta.subtitleLanguages.isNullOrBlank())) {
+                        // Audio / Subtitles line (when language metadata is present)
+                        if (!meta.audioLanguages.isNullOrBlank() || !meta.subtitleLanguages.isNullOrBlank()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 meta.audioLanguages?.let { audio ->
                                     Text(
                                         text = "Audio: $audio",
-                                        color = Color(0xFFD1D5DB),
-                                        fontSize = 12.sp,
+                                        color = Color(0xFFE5E7EB),
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
@@ -599,8 +607,8 @@ internal fun SleekCinemaStreamCard(
                                 meta.subtitleLanguages?.let { subs ->
                                     Text(
                                         text = "Subs: $subs",
-                                        color = Color(0xFF9CA3AF),
-                                        fontSize = 12.sp,
+                                        color = Color(0xFFCBD5E1),
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
@@ -609,60 +617,31 @@ internal fun SleekCinemaStreamCard(
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            // White CTA pill visual (pressing OK plays immediately)
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White)
-                                    .padding(
-                                        horizontal = if (compact) 12.dp else 16.dp,
-                                        vertical = if (compact) 5.dp else 7.dp
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(if (compact) 14.dp else 16.dp)
-                                )
-                                Text(
-                                    text = if (isCurrentStream) "Playing" else "Play Stream",
-                                    color = Color.Black,
-                                    fontSize = if (compact) 11.5.sp else 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            if (!compact) {
-                                Text(
-                                    text = "Press OK to play",
-                                    color = Color(0xFF8B92A0),
-                                    fontSize = 11.5.sp
-                                )
-                            }
+                        // Badges row directly below Audio (shows all stream badges cleanly)
+                        if (stream.badges.isNotEmpty()) {
+                            StreamBadgeChips(
+                                badges = stream.badges,
+                                fileSizeBytes = null,
+                                showFileSizeBadge = false,
+                                animate = false,
+                                focused = true
+                            )
                         }
 
-                        // Filename + Provider tag footer bar
+                        // Compact glass filename + provider footer bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF0B0D11))
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color.Black.copy(alpha = 0.30f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = meta.rawFilename,
-                                color = Color(0xFF9CA3AF),
-                                fontSize = if (compact) 10.5.sp else 11.sp,
+                                color = Color(0xFFD1D5DB),
+                                fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -670,10 +649,10 @@ internal fun SleekCinemaStreamCard(
                             )
                             Text(
                                 text = meta.providerTag,
-                                color = Color(0xFF6B7280),
-                                fontSize = 10.sp,
+                                color = Color(0xFF9CA3AF),
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
+                                letterSpacing = 0.5.sp,
                                 maxLines = 1
                             )
                         }
@@ -692,14 +671,14 @@ private fun SleekPillChip(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(5.dp))
             .background(bg)
-            .padding(horizontal = 7.dp, vertical = 3.dp)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
             text = text,
             color = fg,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
@@ -712,8 +691,8 @@ internal fun TorboxStatusPill(
     label: String = if (connected) "Torbox Connected" else "Debrid Ready",
     modifier: Modifier = Modifier
 ) {
-    val bg = if (connected) Color(0xFF0E2920) else Color(0xFF1A1D26)
-    val border = if (connected) Color(0xFF1F6E50) else Color.White.copy(alpha = 0.14f)
+    val bg = if (connected) Color(0xFF0E2920).copy(alpha = 0.65f) else Color(0xFF141824).copy(alpha = 0.55f)
+    val border = if (connected) Color(0xFF288C65).copy(alpha = 0.7f) else Color.White.copy(alpha = 0.16f)
     val dot = if (connected) Color(0xFF34D399) else Color(0xFF9CA3AF)
     val fg = if (connected) Color(0xFF6EE7B7) else Color(0xFFD1D5DB)
     Row(
@@ -721,20 +700,20 @@ internal fun TorboxStatusPill(
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(999.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(7.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(dot)
         )
         Text(
             text = label,
             color = fg,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )

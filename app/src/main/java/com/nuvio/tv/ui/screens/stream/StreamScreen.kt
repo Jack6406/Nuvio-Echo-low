@@ -904,9 +904,9 @@ private fun RightStreamSection(
 
     Column(
         modifier = modifier
-            .padding(top = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.xxxl)
+            .padding(top = 18.dp, end = 28.dp, bottom = 18.dp)
     ) {
-        val chipRowHeight = NuvioTheme.spacing.huge
+        val chipRowHeight = 40.dp
 
         // Addon filter chips
         Box(modifier = Modifier.height(chipRowHeight)) {
@@ -954,9 +954,9 @@ private fun RightStreamSection(
             }
         }
 
-        Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
+        Spacer(modifier = Modifier.height(6.dp))
 
-        // Sleek Cinema Quick Filter & Best Match Sort Bar
+        // Compact Transparent Glass Quick Filter & Best Match Sort Bar
         if (!isLoading && streams.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -966,9 +966,9 @@ private fun RightStreamSection(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xFF14161D))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .background(Color.Black.copy(alpha = 0.34f))
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf("ALL" to "All", "1080P" to "1080p", "4K" to "4K", "CACHED" to "Cached").forEach { (key, label) ->
@@ -976,17 +976,17 @@ private fun RightStreamSection(
                         Card(
                             onClick = { quickFilter = key },
                             colors = CardDefaults.colors(
-                                containerColor = if (active) Color.White else Color.Transparent,
-                                focusedContainerColor = if (active) Color.White else Color(0xFF282C38)
+                                containerColor = if (active) Color.White.copy(alpha = 0.92f) else Color.Transparent,
+                                focusedContainerColor = if (active) Color.White else Color.White.copy(alpha = 0.18f)
                             ),
                             shape = CardDefaults.shape(shape = RoundedCornerShape(999.dp)),
-                            scale = CardDefaults.scale(focusedScale = 1.03f)
+                            scale = CardDefaults.scale(focusedScale = 1.02f)
                         ) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (active) Color.Black else Color(0xFFD1D5DB),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) Color.Black else Color(0xFFE5E7EB),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -995,23 +995,23 @@ private fun RightStreamSection(
                 Card(
                     onClick = { sortByBestMatch = !sortByBestMatch },
                     colors = CardDefaults.colors(
-                        containerColor = Color(0xFF171A23),
-                        focusedContainerColor = Color(0xFF282C38)
+                        containerColor = Color.Black.copy(alpha = 0.34f),
+                        focusedContainerColor = Color.White.copy(alpha = 0.20f)
                     ),
                     shape = CardDefaults.shape(shape = RoundedCornerShape(999.dp)),
-                    scale = CardDefaults.scale(focusedScale = 1.03f)
+                    scale = CardDefaults.scale(focusedScale = 1.02f)
                 ) {
                     Text(
                         text = if (sortByBestMatch) "⇅ Best Match" else "⇅ Addon Order",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFE5E7EB),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFF3F4F6),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+            Spacer(modifier = Modifier.height(8.dp))
         } else {
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
         androidx.compose.animation.AnimatedVisibility(
@@ -1041,9 +1041,9 @@ private fun RightStreamSection(
                     )
                     .background(
                         if (hazeState != null) {
-                            Color(0xFF0E1016).copy(alpha = 0.72f)
+                            Color(0xFF0A0D14).copy(alpha = 0.28f)
                         } else {
-                            Color(0xFF0E1016).copy(alpha = 0.85f)
+                            Color(0xFF0A0D14).copy(alpha = 0.42f)
                         }
                     ),
                 contentAlignment = Alignment.Center
@@ -1337,12 +1337,12 @@ private fun StreamsList(
                 }
             },
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
-        contentPadding = PaddingValues(start = NuvioTheme.spacing.sm, end = NuvioTheme.spacing.sm, top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxl)
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 14.dp)
     ) {
         itemsIndexed(streams, key = { index, _ ->
             streamKeys[index]
         }) { index, stream ->
-            Box(modifier = Modifier.padding(vertical = NuvioTheme.spacing.xs)) {
+            Box(modifier = Modifier.padding(vertical = 3.dp)) {
                 StreamCard(
                     stream = stream,
                     runtimeMinutes = runtimeMinutes,

@@ -216,7 +216,7 @@ internal fun StreamSourcesSidePanel(
             .fillMaxHeight()
             .width(540.dp)
             .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(Color(0xFF0C0E14))
+            .background(Color(0xFF0A0D14).copy(alpha = 0.78f))
     ) {
         Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
             Row(
