@@ -548,7 +548,7 @@ private fun HomeLibraryListPickerDialog(
     val primaryFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        primaryFocusRequester.requestFocus()
+        runCatching { primaryFocusRequester.requestFocus() }
     }
 
     NuvioDialog(

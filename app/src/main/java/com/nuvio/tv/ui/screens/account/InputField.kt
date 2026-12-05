@@ -54,7 +54,7 @@ internal fun InputField(
 
     LaunchedEffect(isEditing) {
         if (isEditing) {
-            textFieldFocusRequester.requestFocus()
+            runCatching { textFieldFocusRequester.requestFocus() }
             keyboardController?.show()
         }
     }

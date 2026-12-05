@@ -33,9 +33,9 @@ internal fun SentrySettingsDialog(
 
     LaunchedEffect(enabled) {
         if (enabled) {
-            cancelFocusRequester.requestFocus()
+            runCatching { cancelFocusRequester.requestFocus() }
         } else {
-            confirmFocusRequester.requestFocus()
+            runCatching { confirmFocusRequester.requestFocus() }
         }
     }
 

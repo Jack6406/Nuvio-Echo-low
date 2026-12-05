@@ -94,7 +94,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 
 private const val PREFS_PLAYER_STYLE = "nuvio_legacy_player_style"
-private const val KEY_ACCENT_HEX = "player_accent_hex_v2"
+private const val KEY_ACCENT_HEX = "player_accent_hex_v3"
 private var activePlaybackArtworkUrl by mutableStateOf<String?>(null)
 
 fun updateActivePlaybackArtwork(url: String?) {
@@ -143,20 +143,42 @@ fun rememberDynamicArtworkAccent(artworkUrl: String?): Color {
         val palette = runCatching {
             com.nuvio.tv.ui.newlook.home.sampleArtworkPalette(context, url)
         }.getOrNull()
-        val bestBand = palette?.maxByOrNull { colorInt ->
+        // Weight the 3 horizontal artwork bands by center dominance + brightness-balanced saturation
+        // so a small dark shadow edge cannot hijack the player/hero accent color.
+        val blendedRgb = palette?.takeIf { it.isNotEmpty() }?.let { bands ->
+            var sumR = 0f
+            var sumG = 0f
+            var sumB = 0f
+            var sumW = 0f
             val tmp = FloatArray(3)
-            android.graphics.Color.colorToHSV(colorInt, tmp)
-            tmp[1] * (0.4f + tmp[2] * 0.6f)
+            bands.forEachIndexed { idx, colorInt ->
+                android.graphics.Color.colorToHSV(colorInt or (0xFF shl 24), tmp)
+                val centerBias = if (bands.size == 3 && idx == 1) 1.45f else 1.0f
+                val lumaFactor = tmp[2].coerceIn(0.25f, 1.0f)
+                val satFactor = 0.35f + tmp[1].coerceAtMost(0.75f) * 0.85f
+                val w = centerBias * lumaFactor * satFactor
+                sumR += ((colorInt shr 16) and 0xFF) * w
+                sumG += ((colorInt shr 8) and 0xFF) * w
+                sumB += (colorInt and 0xFF) * w
+                sumW += w
+            }
+            if (sumW > 0f) {
+                android.graphics.Color.rgb(
+                    (sumR / sumW).toInt().coerceIn(0, 255),
+                    (sumG / sumW).toInt().coerceIn(0, 255),
+                    (sumB / sumW).toInt().coerceIn(0, 255)
+                )
+            } else null
         }
-        if (bestBand != null) {
+        if (blendedRgb != null) {
             val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(bestBand, hsv)
-            val tuned = if (hsv[1] < 0.14f) {
+            android.graphics.Color.colorToHSV(blendedRgb, hsv)
+            val tuned = if (hsv[1] < 0.12f) {
                 // Monochrome / black-and-white artwork: keep a clean cool silver accent
                 Color(0xFFCFDCE8)
             } else {
-                hsv[1] = hsv[1].coerceIn(0.28f, 0.72f)
-                hsv[2] = hsv[2].coerceIn(0.72f, 0.94f)
+                hsv[1] = hsv[1].coerceIn(0.28f, 0.68f)
+                hsv[2] = hsv[2].coerceIn(0.72f, 0.92f)
                 Color(android.graphics.Color.HSVToColor(hsv))
             }
             dynamicPlayerAccentCache[url] = tuned

@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 internal fun StreamSourcesSidePanel(
     uiState: PlayerUiState,
+    durationMs: Long = 0L,
     streamsFocusRequester: FocusRequester,
     onClose: () -> Unit,
     onReload: () -> Unit,
@@ -446,7 +447,7 @@ internal fun StreamSourcesSidePanel(
                                 }
                             }
                     ) {
-                        val runtimeMinutes: Int? = null
+                        val runtimeMinutes: Int? = (durationMs / 60_000L).toInt().takeIf { it > 0 }
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->

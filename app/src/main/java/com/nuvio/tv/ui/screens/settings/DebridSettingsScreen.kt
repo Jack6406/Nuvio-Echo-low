@@ -911,7 +911,7 @@ private fun DebridTextListDialog(
     }
 
     LaunchedEffect(Unit) {
-        inputFocusRequester.requestFocus()
+        runCatching { inputFocusRequester.requestFocus() }
     }
 
     NuvioDialog(
@@ -922,7 +922,7 @@ private fun DebridTextListDialog(
         suppressFirstKeyUp = false
     ) {
         Card(
-            onClick = { inputFocusRequester.requestFocus() },
+            onClick = { runCatching { inputFocusRequester.requestFocus() } },
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.colors(
                 containerColor = NuvioTheme.colors.BackgroundElevated,
@@ -1511,7 +1511,7 @@ private fun DebridApiKeyDialog(
         suppressFirstKeyUp = false
     ) {
         Card(
-            onClick = { inputFocusRequester.requestFocus() },
+            onClick = { runCatching { inputFocusRequester.requestFocus() } },
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { isInputFocused = it.isFocused || it.hasFocus },

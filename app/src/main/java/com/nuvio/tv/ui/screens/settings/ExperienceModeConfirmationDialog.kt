@@ -30,7 +30,7 @@ internal fun ExperienceModeConfirmationDialog(
     val confirmFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        confirmFocusRequester.requestFocus()
+        runCatching { confirmFocusRequester.requestFocus() }
     }
 
     NuvioDialog(

@@ -121,11 +121,13 @@ object DolbyVisionBaseLayerPolicy {
             // way, no intervention from us improves things.
             displayDv -> Decision.NATIVE_DV7
 
-            // Samsung HDR10 fallback (User 3): no DV display but a DV81 decoder is
-            // available. Convert DV7 to DV81 so the decoder emits HDR10. Without this
-            // branch the HEVC base layer fallback fails on some MTK SoCs.
-            // Also fires for Amazon devices on HDR10-only TVs (Karat + HDR10 TV).
-            displayHdr10Family && bridgeReady && codecSupportsDvheSt && (isSamsung || isAmazonFireTv) ->
+            // Amazon Fire TV on HDR10-only displays/projectors (e.g., XGIMI Elfin Flip):
+            // strip Dolby Vision RPU NALs and emit the clean HDR10 static-metadata HEVC base layer
+            // instead of feeding DV8.1 to a non-DV HDMI sink.
+            displayHdr10Family && isAmazonFireTv -> Decision.STRIP_TO_HDR10
+
+            // Samsung HDR10 fallback: no DV display but a DV81 decoder is available.
+            displayHdr10Family && bridgeReady && codecSupportsDvheSt && isSamsung ->
                 Decision.CONVERT_TO_DV81
 
             // Xiaomi box on HDR10-only TV: convert so the hidden decoder can emit HDR10.

@@ -200,7 +200,7 @@ private fun MDBListApiKeyDialog(
         width = 700.dp
     ) {
         Card(
-            onClick = { inputFocusRequester.requestFocus() },
+            onClick = { runCatching { inputFocusRequester.requestFocus() } },
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { isInputFocused = it.isFocused || it.hasFocus },

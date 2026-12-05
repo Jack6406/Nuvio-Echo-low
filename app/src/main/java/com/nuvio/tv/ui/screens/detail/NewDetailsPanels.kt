@@ -1607,7 +1607,7 @@ private fun CustomBackdropUrlDialog(
         width = 680.dp
     ) {
         androidx.tv.material3.Card(
-            onClick = { inputFocusRequester.requestFocus() },
+            onClick = { runCatching { inputFocusRequester.requestFocus() } },
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { isInputFocused = it.isFocused || it.hasFocus },

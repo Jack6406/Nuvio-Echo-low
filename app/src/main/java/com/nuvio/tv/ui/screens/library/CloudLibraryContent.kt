@@ -299,7 +299,7 @@ private fun CloudLibrarySearchRow(
 
     LaunchedEffect(editing) {
         if (editing) {
-            editorFocusRequester.requestFocus()
+            runCatching { editorFocusRequester.requestFocus() }
             keyboardController?.show()
         }
     }
@@ -367,7 +367,7 @@ private fun CloudLibrarySearchRow(
                     onDone = {
                         editing = false
                         keyboardController?.hide()
-                        fieldFocusRequester.requestFocus()
+                        runCatching { fieldFocusRequester.requestFocus() }
                     }
                 ),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(

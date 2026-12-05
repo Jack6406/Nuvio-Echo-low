@@ -218,7 +218,7 @@ private fun CommentOverlayContent(
     }
 
     LaunchedEffect(review.id) {
-        mainContentFocusRequester.requestFocus()
+        runCatching { mainContentFocusRequester.requestFocus() }
         withFrameNanos { }
         commentScrollState.scrollTo(0)
         withFrameNanos { }

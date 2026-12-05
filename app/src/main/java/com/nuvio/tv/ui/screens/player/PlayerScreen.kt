@@ -1834,8 +1834,10 @@ private fun PlayerScreenContent(
             )
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
+                val sourcesTimeline by viewModel.playbackTimeline.collectAsState()
                 StreamSourcesSidePanel(
                     uiState = uiState,
+                    durationMs = if (sourcesTimeline.isLive) 0L else sourcesTimeline.duration,
                     streamsFocusRequester = sourceStreamsFocusRequester,
                     onClose = {
                         if (uiState.currentStreamUrl.isNullOrBlank()) {
@@ -2046,7 +2048,7 @@ private fun PlayerScreenContent(
         if (showCastOverlay) {
             PlayerCastBottomStrip(
                 castMembers = uiState.castMembers,
-                accentColor = rememberPlayerAccentColor(uiState.backdrop),
+                accentColor = rememberPlayerAccentColor(uiState.backdrop?.takeIf { it.isNotBlank() } ?: uiState.poster),
                 onDismiss = {
                     showCastOverlay = false
                     if (castPausedPlayback && !uiState.isPlaying) {
@@ -2059,7 +2061,7 @@ private fun PlayerScreenContent(
 
         if (showPlayerOptionsMenu) {
             PlayerOptionsSheet(
-                accentColor = rememberPlayerAccentColor(uiState.backdrop),
+                accentColor = rememberPlayerAccentColor(uiState.backdrop?.takeIf { it.isNotBlank() } ?: uiState.poster),
                 visualEnhancerActive = visualEnhancerMode != VisualEnhancerMode.ORIGINAL,
                 hasChapters = uiState.chapters.isNotEmpty(),
                 onAspectRatio = {
@@ -2607,11 +2609,13 @@ private fun PlayerControlsOverlay(
 
         var showAccentPicker by remember { mutableStateOf(false) }
         val customBackdrops by com.nuvio.tv.data.local.CustomBackdropStore.reactiveOverrides.collectAsState()
-        val resolvedPlayerArtwork = remember(uiState.backdrop, customBackdrops, viewModel.controller.contentId) {
+        val resolvedPlayerArtwork = remember(uiState.backdrop, uiState.poster, customBackdrops, viewModel.controller.contentId) {
             val cid = viewModel.controller.contentId?.trim()
             val override = cid?.let { customBackdrops[it] }
                 ?: com.nuvio.tv.data.local.CustomBackdropStore.getOverride(cid)
-            override ?: uiState.backdrop
+            override
+                ?: uiState.backdrop?.takeIf { it.isNotBlank() }
+                ?: uiState.poster?.takeIf { it.isNotBlank() }
         }
         LaunchedEffect(resolvedPlayerArtwork) { updateActivePlaybackArtwork(resolvedPlayerArtwork) }
         val playerAccentColor = rememberPlayerAccentColor(resolvedPlayerArtwork)

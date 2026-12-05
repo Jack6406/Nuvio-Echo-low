@@ -403,7 +403,7 @@ private fun CardDepthFineTuneDialog(
     val initialFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        initialFocusRequester.requestFocus()
+        runCatching { initialFocusRequester.requestFocus() }
     }
 
     NuvioDialog(

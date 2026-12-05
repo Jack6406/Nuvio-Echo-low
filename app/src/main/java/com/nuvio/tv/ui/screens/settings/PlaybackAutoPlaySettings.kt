@@ -573,7 +573,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
     }
 
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
 
     NuvioDialog(
@@ -738,7 +738,7 @@ private fun StreamRegexDialog(
     }
 
     LaunchedEffect(Unit) {
-        inputFocusRequester.requestFocus()
+        runCatching { inputFocusRequester.requestFocus() }
     }
 
     NuvioDialog(
@@ -812,7 +812,7 @@ private fun StreamRegexDialog(
                 }
 
                 Card(
-                    onClick = { inputFocusRequester.requestFocus() },
+                    onClick = { runCatching { inputFocusRequester.requestFocus() } },
                     modifier = Modifier
                         .fillMaxWidth()
                         .onFocusChanged { isInputFocused = it.isFocused || it.hasFocus },

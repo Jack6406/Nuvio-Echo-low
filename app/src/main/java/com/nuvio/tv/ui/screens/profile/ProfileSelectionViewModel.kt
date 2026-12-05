@@ -68,6 +68,7 @@ class ProfileSelectionViewModel @Inject constructor(
     private val posterWallSeed = MutableStateFlow(System.nanoTime())
     private val focusedProfileIdFlow = MutableStateFlow<Int?>(null)
     private val fetchedMetaBackdrops = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val inFlightMetaFetches = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     fun refreshPosterWall() {
         posterWallSeed.value = System.nanoTime()
@@ -137,17 +138,21 @@ class ProfileSelectionViewModel @Inject constructor(
                 return "https://images.metahub.space/background/large/$imdb/img"
             }
 
-            if (baseId != null && !fetchedMap.containsKey(baseId)) {
+            if (baseId != null && !fetchedMap.containsKey(baseId) && inFlightMetaFetches.add(baseId)) {
                 val lookupType = contentType?.takeIf { it.isNotBlank() } ?: "movie"
                 viewModelScope.launch {
-                    runCatching {
-                        val res = metaRepository.getMetaFromAllAddons(type = lookupType, id = baseId)
-                            .firstOrNull { it !is com.nuvio.tv.core.network.NetworkResult.Loading }
-                        val meta = (res as? com.nuvio.tv.core.network.NetworkResult.Success)?.data
-                        val resolved = meta?.backdropUrl?.takeIf { it.isNotBlank() && !it.contains("/poster/") }
-                        if (!resolved.isNullOrBlank()) {
-                            fetchedMetaBackdrops.value = fetchedMetaBackdrops.value + (baseId to resolved)
+                    try {
+                        runCatching {
+                            val res = metaRepository.getMetaFromAllAddons(type = lookupType, id = baseId)
+                                .firstOrNull { it !is com.nuvio.tv.core.network.NetworkResult.Loading }
+                            val meta = (res as? com.nuvio.tv.core.network.NetworkResult.Success)?.data
+                            val resolved = meta?.backdropUrl?.takeIf { it.isNotBlank() && !it.contains("/poster/") }
+                            if (!resolved.isNullOrBlank()) {
+                                fetchedMetaBackdrops.value = fetchedMetaBackdrops.value + (baseId to resolved)
+                            }
                         }
+                    } finally {
+                        inFlightMetaFetches.remove(baseId)
                     }
                 }
             }

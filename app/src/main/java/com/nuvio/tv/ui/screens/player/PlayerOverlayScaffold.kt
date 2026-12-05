@@ -132,12 +132,12 @@ internal fun PlayerOverlayScaffold(
                     }
                     .padding(contentPadding)
             ) {
+                content()
                 if (topEndContent != null) {
                     Box(modifier = Modifier.align(Alignment.TopEnd)) {
                         topEndContent()
                     }
                 }
-                content()
             }
         }
     }

@@ -236,7 +236,7 @@ private fun ServerConnectionDialog(
     val canDiscover = serverUrl.isNotBlank() && !uiState.isDiscovering
 
     LaunchedEffect(Unit) {
-        urlFocusRequester.requestFocus()
+        runCatching { urlFocusRequester.requestFocus() }
     }
 
     NuvioDialog(
@@ -307,7 +307,7 @@ private fun ServerTrustConfirmationDialog(
     val cancelFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        cancelFocusRequester.requestFocus()
+        runCatching { cancelFocusRequester.requestFocus() }
     }
 
     NuvioDialog(
@@ -420,7 +420,7 @@ private fun OfficialServerConfirmationDialog(
     val cancelFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        cancelFocusRequester.requestFocus()
+        runCatching { cancelFocusRequester.requestFocus() }
     }
 
     NuvioDialog(

@@ -66,6 +66,10 @@ class CalendarViewModel @Inject constructor(
         viewModelScope.launch { repository.toggleReminder(showId) }
     }
 
+    fun refresh(force: Boolean = true) {
+        viewModelScope.launch { repository.refresh(force = force) }
+    }
+
     companion object {
         internal fun build(snapshot: CalendarRepository.Snapshot, today: LocalDate): CalendarUiState {
             val dated = ArrayList<CalendarEntry>()

@@ -107,6 +107,13 @@ private val Plain = ThemeColors.White
 
 private enum class CalendarView { LIST, MONTH }
 
+private enum class CalendarFilter(val label: String) {
+    ALL("All"),
+    TODAY("Today"),
+    WEEK("This Week"),
+    REMINDED("Reminded")
+}
+
 private val ScreenStart = 48.dp
 private val ScreenEnd = 40.dp
 private val TopInset = 22.dp
@@ -126,6 +133,7 @@ fun CalendarScreen(
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
 
     var view by rememberSaveable { mutableStateOf(CalendarView.LIST) }
+    var filter by rememberSaveable { mutableStateOf(CalendarFilter.ALL) }
     var monthOffset by rememberSaveable { mutableIntStateOf(0) }
     var focusedDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var focusedId by remember { mutableStateOf(viewModel.lastFocusedId) }
@@ -209,6 +217,7 @@ fun CalendarScreen(
                     view = view,
                     listPillFocus = listPillFocus,
                     monthPillFocus = monthPillFocus,
+                    onRefresh = { viewModel.refresh(force = true) },
                     onSelect = { selected ->
                         if (view != selected) {
                             view = selected
@@ -216,10 +225,48 @@ fun CalendarScreen(
                         }
                     }
                 )
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+                if (view == CalendarView.LIST) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val todayCount = remember(state.entries) { state.entries.count { it.group == CalendarGroup.TODAY } }
+                    val weekCount = remember(state.entries) {
+                        state.entries.count { it.group == CalendarGroup.TODAY || it.group == CalendarGroup.WEEK }
+                    }
+                    val remindedCount = remember(state.entries) { state.entries.count { it.reminder } }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CalendarFilter.entries.forEach { option ->
+                            val count = when (option) {
+                                CalendarFilter.ALL -> state.entries.size
+                                CalendarFilter.TODAY -> todayCount
+                                CalendarFilter.WEEK -> weekCount
+                                CalendarFilter.REMINDED -> remindedCount
+                            }
+                            BrowsePill(
+                                text = if (count > 0) "${option.label} ($count)" else option.label,
+                                selected = filter == option,
+                                outlined = true,
+                                onClick = { filter = option }
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                val filteredState = remember(state, filter) {
+                    val filtered = when (filter) {
+                        CalendarFilter.ALL -> state.entries
+                        CalendarFilter.TODAY -> state.entries.filter { it.group == CalendarGroup.TODAY }
+                        CalendarFilter.WEEK -> state.entries.filter {
+                            it.group == CalendarGroup.TODAY || it.group == CalendarGroup.WEEK
+                        }
+                        CalendarFilter.REMINDED -> state.entries.filter { it.reminder }
+                    }
+                    state.copy(entries = filtered)
+                }
                 when (view) {
                     CalendarView.LIST -> CalendarList(
-                        state = state,
+                        state = filteredState,
                         listStateHolder = listState,
                         restoreId = viewModel.lastFocusedId,
                         firstRowFocus = firstRowFocus,
@@ -295,6 +342,7 @@ private fun Header(
     view: CalendarView,
     listPillFocus: FocusRequester,
     monthPillFocus: FocusRequester,
+    onRefresh: () -> Unit,
     onSelect: (CalendarView) -> Unit
 ) {
     Row(
@@ -338,6 +386,13 @@ private fun Header(
                 outlined = false,
                 modifier = Modifier.widthIn(min = 72.dp).focusRequester(monthPillFocus),
                 onClick = { onSelect(CalendarView.MONTH) }
+            )
+            BrowsePill(
+                text = if (state.refreshing) "Syncing…" else "Refresh",
+                selected = false,
+                outlined = false,
+                modifier = Modifier.widthIn(min = 72.dp),
+                onClick = onRefresh
             )
         }
     }

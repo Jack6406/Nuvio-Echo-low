@@ -29,7 +29,7 @@ internal fun AccountSignOutConfirmationDialog(
     val cancelFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        cancelFocusRequester.requestFocus()
+        runCatching { cancelFocusRequester.requestFocus() }
     }
 
     NuvioDialog(

@@ -147,7 +147,7 @@ fun NuvioTextField(
                     onDone = {
                         isEditing = false
                         keyboardController?.hide()
-                        surfaceFocusRequester.requestFocus()
+                        runCatching { surfaceFocusRequester.requestFocus() }
                     }
                 ),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(

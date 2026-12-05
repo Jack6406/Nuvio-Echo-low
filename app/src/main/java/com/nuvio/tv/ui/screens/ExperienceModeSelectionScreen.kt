@@ -65,7 +65,7 @@ fun ExperienceModeSelectionScreen(
     val essentialFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        essentialFocusRequester.requestFocus()
+        runCatching { essentialFocusRequester.requestFocus() }
     }
 
     fun choose(mode: ExperienceMode) {

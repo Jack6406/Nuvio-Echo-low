@@ -281,7 +281,7 @@ private fun AddAvatarUrlDialog(
         suppressFirstKeyUp = false
     ) {
         Card(
-            onClick = { focusRequester.requestFocus() },
+            onClick = { runCatching { focusRequester.requestFocus() } },
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { inputFocused = it.isFocused || it.hasFocus },

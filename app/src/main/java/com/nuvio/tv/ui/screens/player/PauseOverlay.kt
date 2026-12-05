@@ -145,7 +145,7 @@ fun PauseOverlay(
         overlayTint = Color.Black.copy(alpha = 0.16f),
         drawShade = false,
         topEndContent = {
-            if (showClock) PauseOverlayClock(modifier = Modifier.padding(top = 36.dp, end = 52.dp))
+            if (showClock) PauseOverlayClock(modifier = Modifier.padding(top = 24.dp, end = 36.dp))
         }
     ) {
         if (!activeBackdropUrl.isNullOrBlank()) {
@@ -536,11 +536,20 @@ private fun PauseOverlayClock(modifier: Modifier = Modifier) {
         }
     }
 
-    Text(
-        text = formatter.format(Date(nowMillis)),
-        color = Color.White.copy(alpha = 0.85f),
-        fontSize = 28.sp,
-        fontWeight = FontWeight.Light,
+    Box(
         modifier = modifier
-    )
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(14, 16, 22, 148))
+            .border(0.8.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = formatter.format(Date(nowMillis)),
+            color = Color.White.copy(alpha = 0.94f),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.4.sp
+        )
+    }
 }

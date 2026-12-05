@@ -453,7 +453,7 @@ private fun AddRepositoryInline(
     // When isEditing changes to true, focus the text field and show keyboard
     LaunchedEffect(isEditing) {
         if (isEditing) {
-            textFieldFocusRequester.requestFocus()
+            runCatching { textFieldFocusRequester.requestFocus() }
             keyboardController?.show()
         }
     }
@@ -651,7 +651,7 @@ private fun QrCodeOverlay(
 
     LaunchedEffect(hasPendingChange) {
         if (!hasPendingChange) {
-            focusRequester.requestFocus()
+            runCatching { focusRequester.requestFocus() }
         }
     }
 
@@ -744,7 +744,7 @@ private fun ConfirmRepoChangesDialog(
     val scrollState = rememberScrollState()
 
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
 
     BackHandler { onReject() }
@@ -938,7 +938,7 @@ private fun ConfirmScraperEnableDialog(
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
 
     BackHandler { onDismiss() }

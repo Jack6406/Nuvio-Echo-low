@@ -194,7 +194,7 @@ fun AddonManagerScreen(
     // When isEditing changes to true, focus the text field and show keyboard
     LaunchedEffect(isEditing) {
         if (isEditing) {
-            textFieldFocusRequester.requestFocus()
+            runCatching { textFieldFocusRequester.requestFocus() }
             keyboardController?.show()
         }
     }
@@ -360,7 +360,7 @@ fun AddonManagerScreen(
                                                     viewModel.installAddon()
                                                     isEditing = false
                                                     keyboardController?.hide()
-                                                    installButtonFocusRequester.requestFocus()
+                                                    runCatching { installButtonFocusRequester.requestFocus() }
                                                 }
                                             ),
                                             textStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -388,7 +388,7 @@ fun AddonManagerScreen(
                                         viewModel.installAddon()
                                         isEditing = false
                                         keyboardController?.hide()
-                                        installButtonFocusRequester.requestFocus()
+                                        runCatching { installButtonFocusRequester.requestFocus() }
                                     },
                                     enabled = !uiState.isInstalling,
                                     modifier = Modifier.focusRequester(installButtonFocusRequester),
@@ -906,7 +906,7 @@ internal fun QrCodeOverlay(
 
     LaunchedEffect(hasPendingChange) {
         if (!hasPendingChange) {
-            focusRequester.requestFocus()
+            runCatching { focusRequester.requestFocus() }
         }
     }
 
@@ -1001,7 +1001,7 @@ internal fun ConfirmAddonChangesDialog(
     val scrollState = rememberScrollState()
 
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
 
     BackHandler { onReject() }

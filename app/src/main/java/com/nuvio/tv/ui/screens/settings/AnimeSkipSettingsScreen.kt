@@ -150,7 +150,7 @@ private fun AnimeSkipClientIdDialog(
         width = 700.dp
     ) {
         Card(
-            onClick = { inputFocusRequester.requestFocus() },
+            onClick = { runCatching { inputFocusRequester.requestFocus() } },
             modifier = Modifier.fillMaxWidth().onFocusChanged { isInputFocused = it.isFocused || it.hasFocus },
             colors = CardDefaults.colors(
                 containerColor = NuvioTheme.colors.BackgroundElevated,

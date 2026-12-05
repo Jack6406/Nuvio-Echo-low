@@ -9,6 +9,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -960,15 +966,16 @@ private fun NdHero(
     val screenHeightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
     var optionsOpen by remember { mutableStateOf(false) }
     var ratingPickerInMenu by remember { mutableStateOf(false) }
-    var fullSynopsisDialogOpen by remember { mutableStateOf(false) }
+    var synopsisExpanded by remember(meta.id) { mutableStateOf(false) }
+    val synopsisFocus = remember { FocusRequester() }
     val optionsBtnFocus = remember { FocusRequester() }
     val firstMenuFocus = remember { FocusRequester() }
 
-    BackHandler(enabled = fullSynopsisDialogOpen) {
-        fullSynopsisDialogOpen = false
-        runCatching { optionsBtnFocus.requestFocus() }
+    BackHandler(enabled = synopsisExpanded) {
+        synopsisExpanded = false
+        runCatching { playFocus.requestFocus() }
     }
-    BackHandler(enabled = optionsOpen && !fullSynopsisDialogOpen) {
+    BackHandler(enabled = optionsOpen && !synopsisExpanded) {
         if (ratingPickerInMenu) {
             ratingPickerInMenu = false
         } else {
@@ -1027,9 +1034,13 @@ private fun NdHero(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // 1. Dynamic-colored Play / Resume pill
+                    val hasInlineDesc = !meta.description.isNullOrBlank()
                     Row(
                         modifier = Modifier
                             .graphicsLayer { scaleX = playScale; scaleY = playScale }
+                            .focusProperties {
+                                if (hasInlineDesc) down = synopsisFocus
+                            }
                             .onGloballyPositioned { onPlayBounds(it.boundsInRoot()) }
                             .height(40.dp)
                             .clip(NdPill)
@@ -1126,17 +1137,62 @@ private fun NdHero(
                     }
                 }
 
-                // Clean non-focusable 3-line synopsis (prevents accidental focus-dim bug on Down press)
+                // Compact 3-line synopsis that auto-expands inline in place when pressing Down from Play,
+                // and collapses cleanly back on Up (to Play) or Down (to the next content row).
                 val desc = meta.description?.trim().orEmpty()
                 if (desc.isNotBlank()) {
-                    Text(
-                        text = desc,
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 13.5.sp,
-                        lineHeight = 19.sp,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    val synopsisGlass = com.nuvio.tv.ui.theme.rememberPopupGlassTokens(heroAccent)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(animationSpec = tween(180))
+                            .focusRequester(synopsisFocus)
+                            .focusProperties {
+                                up = playFocus
+                            }
+                            .onFocusChanged { stateFocus ->
+                                synopsisExpanded = stateFocus.isFocused
+                            }
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (keyEvent.type == KeyEventType.KeyDown) {
+                                    when (keyEvent.key) {
+                                        Key.DirectionUp -> {
+                                            synopsisExpanded = false
+                                            runCatching { playFocus.requestFocus() }
+                                            true
+                                        }
+                                        Key.DirectionDown -> {
+                                            synopsisExpanded = false
+                                            false
+                                        }
+                                        else -> false
+                                    }
+                                } else {
+                                    false
+                                }
+                            }
+                            .focusable()
+                            .then(
+                                if (synopsisExpanded) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(synopsisGlass.fill)
+                                        .border(1.dp, heroAccent.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
+                        Text(
+                            text = desc,
+                            color = if (synopsisExpanded) Color.White.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.88f),
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                            maxLines = if (synopsisExpanded) Int.MAX_VALUE else 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 // Single sleek bottom metadata strip: Genres · Year · Runtime • [LB logo] 4.2 • [IMDb logo] 7.7 • [RT logo] 92%
@@ -1253,11 +1309,7 @@ private fun NdHero(
         // Floating Nuvio-Legacy Options Popup anchored ABOVE the (...) button (does not push synopsis down)
         if (optionsOpen) {
             val holding = state.bins.filter { it.id in state.titleBinIds }
-            val binText = when (holding.size) {
-                0 -> "Save to bin"
-                1 -> "Saved in ${holding.single().name}"
-                else -> "Saved in ${holding.size} bins"
-            }
+            val binText = if (holding.isEmpty()) "Save to library" else "Saved in library"
             val ratingText = mdbListUserRating?.let { "MDBList ★ ${formatMdbScore(it)}/10" } ?: "Rate on MDBList"
             val menuStartPad = if (isSeries) 240.dp else 135.dp
             val menuGlass = com.nuvio.tv.ui.theme.rememberPopupGlassTokens(heroAccent)
@@ -1420,85 +1472,6 @@ private fun NdHero(
                             onRandomEpisode()
                         }
                     )
-                }
-                if (!meta.description.isNullOrBlank()) {
-                    NdLegacyPopupRow(
-                        icon = Icons.Outlined.Info,
-                        label = "Read synopsis",
-                        accent = heroAccent,
-                        accentText = heroAccentContent,
-                        onClick = {
-                            optionsOpen = false
-                            fullSynopsisDialogOpen = true
-                        }
-                    )
-                }
-            }
-        }
-
-        if (fullSynopsisDialogOpen && !meta.description.isNullOrBlank()) {
-            val synopsisGlass = com.nuvio.tv.ui.theme.rememberPopupGlassTokens(heroAccent)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth(0.58f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(synopsisGlass.fill)
-                    .border(1.1.dp, synopsisGlass.border, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-                    .zIndex(12f)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(meta.name, color = synopsisGlass.primaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(heroAccent.copy(alpha = 0.80f), synopsisGlass.divider, Color.Transparent)
-                                )
-                            )
-                    )
-                    Text(
-                        meta.description.orEmpty(),
-                        color = synopsisGlass.primaryText.copy(alpha = 0.92f),
-                        fontSize = 13.5.sp,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(synopsisGlass.badgeBg)
-                                .border(0.8.dp, synopsisGlass.divider, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null,
-                                tint = synopsisGlass.primaryText.copy(alpha = 0.90f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .width(0.8.dp)
-                                .height(16.dp)
-                                .background(synopsisGlass.divider)
-                        )
-                        Text(
-                            "Press Back to close",
-                            color = synopsisGlass.secondaryText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
                 }
             }
         }
