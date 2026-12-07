@@ -682,7 +682,7 @@ internal fun NewDetailsContent(
                 item(key = "nd_binge_time", contentType = "nd_binge_time") {
                     RowScroll(rowSpec) {
                         val bingeAccent = com.nuvio.tv.ui.screens.player.rememberDynamicArtworkAccent(
-                            activeBackdropUrl ?: meta.background ?: meta.poster
+                            meta.background ?: meta.poster
                         )
                         NdBingeTimeSection(
                             meta = meta,
