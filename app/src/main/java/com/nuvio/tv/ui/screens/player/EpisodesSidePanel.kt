@@ -109,13 +109,33 @@ internal fun EpisodesSidePanel(
         }
     }
 
+    val currentEpThumb = remember(uiState.episodes, uiState.currentSeason, uiState.currentEpisode, uiState.backdrop) {
+        uiState.episodes.firstOrNull {
+            it.season == uiState.currentSeason && it.episode == uiState.currentEpisode
+        }?.thumbnail?.takeIf { it.isNotBlank() } ?: uiState.backdrop
+    }
+    val panelTint = com.nuvio.tv.ui.newlook.home.rememberArtworkTint(currentEpThumb)
+
     // Right panel only (scrim is handled in PlayerScreen)
     Box(
         modifier = modifier
             .fillMaxHeight()
             .width(520.dp)
             .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .background(
+                if (panelTint != null) {
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to panelTint.copy(alpha = 0.28f),
+                        0.5f to Color(14, 17, 26, 224),
+                        1f to Color(10, 12, 18, 238)
+                    )
+                } else {
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color(22, 26, 36, 226),
+                        1f to Color(12, 14, 20, 238)
+                    )
+                }
+            )
     ) {
         Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
                 Row(

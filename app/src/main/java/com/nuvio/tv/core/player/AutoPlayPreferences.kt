@@ -185,6 +185,7 @@ object AutoPlayPreferences {
                     .thenBy { isLowQuality(it.value) }
                     .thenBy { isLikelyAv1(it.value) || isLikelyVc1(it.value) }
                     .thenBy { isDolbyVisionOnly(text(it.value)) }
+                    .thenByDescending { StreamQualityParser.parse(it.value) == StreamQuality.P1080 && IMAX_OPEN_MATTE.containsMatchIn(text(it.value)) }
                     .thenByDescending {
                         best1080pScore(
                             stream = it.value,
@@ -212,6 +213,9 @@ object AutoPlayPreferences {
         val rawText = text(stream)
         val quality = StreamQualityParser.parse(stream)
         if (quality == StreamQuality.P1080) score += 1000
+        if (quality == StreamQuality.P1080 && IMAX_OPEN_MATTE.containsMatchIn(rawText)) {
+            score += 650
+        }
 
         // 1. Smart "Same Release Group" Auto-Next bonus
         if (!preferredBingeGroup.isNullOrBlank()) {
@@ -383,6 +387,7 @@ object AutoPlayPreferences {
     ).joinToString(" ")
 
     private val THOUSANDS_COMMA = Regex("^\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?$")
+    private val IMAX_OPEN_MATTE = Regex("\\b(imax(\\s+enhanced)?|open[\\s.\\-]?matte)\\b", RegexOption.IGNORE_CASE)
     private val CAM = Regex("(?<![a-z0-9])(cam|camrip|hdcam|ts|hdts|telesync|tc|telecine)(?![a-z0-9])", RegexOption.IGNORE_CASE)
     private val VC1 = Regex("(?<![a-z0-9])vc[- .]?1(?![a-z0-9])", RegexOption.IGNORE_CASE)
     private val AV1 = Regex("(?<![a-z0-9])av1(?![a-z0-9])", RegexOption.IGNORE_CASE)

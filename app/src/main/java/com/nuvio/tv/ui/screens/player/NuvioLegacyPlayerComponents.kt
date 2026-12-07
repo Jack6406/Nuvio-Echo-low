@@ -508,12 +508,10 @@ fun NuvioLegacyPrimaryPlayButton(
         animationSpec = tween(durationMillis = 150),
         label = "appleTvPlayScale"
     )
-    val solidFocusColor = accentColor.copy(alpha = 1f)
-    val focusedContentColor = if (
-        (solidFocusColor.red * 0.299f + solidFocusColor.green * 0.587f + solidFocusColor.blue * 0.114f) > 0.60f
-    ) Color(0xFF0A0C10) else Color.White
+    val focusBorderColor = accentColor.copy(alpha = 1f)
     val unfocusedGlassColor = Color(70, 70, 70, 56)
-    val activeContentColor = if (isFocused) focusedContentColor else Color.White
+    val focusedGlassColor = Color(70, 70, 70, 82)
+    val activeContentColor = Color.White
     val label = if (isPlaying) stringResource(R.string.cd_pause) else stringResource(R.string.cd_play)
 
     Surface(
@@ -546,9 +544,9 @@ fun NuvioLegacyPrimaryPlayButton(
         ),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = unfocusedGlassColor,
-            focusedContainerColor = solidFocusColor,
+            focusedContainerColor = focusedGlassColor,
             contentColor = Color.White,
-            focusedContentColor = focusedContentColor
+            focusedContentColor = Color.White
         ),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
             border = androidx.tv.material3.Border(
@@ -556,7 +554,7 @@ fun NuvioLegacyPrimaryPlayButton(
                 shape = RoundedCornerShape(999.dp)
             ),
             focusedBorder = androidx.tv.material3.Border(
-                border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.85f)),
+                border = BorderStroke(1.8.dp, focusBorderColor),
                 shape = RoundedCornerShape(999.dp)
             )
         ),
@@ -612,10 +610,7 @@ fun NuvioLegacyCircleIconButton(
         animationSpec = tween(durationMillis = 150),
         label = "appleTvDockBtnScale"
     )
-    val solidFocusColor = accentColor.copy(alpha = 1f)
-    val focusedContentColor = if (
-        (solidFocusColor.red * 0.299f + solidFocusColor.green * 0.587f + solidFocusColor.blue * 0.114f) > 0.60f
-    ) Color(0xFF0A0C10) else Color.White
+    val focusBorderColor = accentColor.copy(alpha = 1f)
 
     Surface(
         onClick = onClick,
@@ -649,9 +644,9 @@ fun NuvioLegacyCircleIconButton(
         ),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = Color(70, 70, 70, 42),
-            focusedContainerColor = solidFocusColor,
+            focusedContainerColor = Color(70, 70, 70, 76),
             contentColor = Color.White.copy(alpha = 0.94f),
-            focusedContentColor = focusedContentColor
+            focusedContentColor = Color.White
         ),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
             border = androidx.tv.material3.Border(
@@ -659,7 +654,7 @@ fun NuvioLegacyCircleIconButton(
                 shape = RoundedCornerShape(999.dp)
             ),
             focusedBorder = androidx.tv.material3.Border(
-                border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.85f)),
+                border = BorderStroke(1.8.dp, focusBorderColor),
                 shape = RoundedCornerShape(999.dp)
             )
         ),
@@ -677,14 +672,14 @@ fun NuvioLegacyCircleIconButton(
                 Icon(
                     painter = iconPainter,
                     contentDescription = contentDescription,
-                    tint = if (isFocused) focusedContentColor else Color.White.copy(alpha = 0.94f),
+                    tint = if (isFocused) Color.White else Color.White.copy(alpha = 0.94f),
                     modifier = Modifier.size(14.5.dp)
                 )
             } else {
                 Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
-                    tint = if (isFocused) focusedContentColor else Color.White.copy(alpha = 0.94f),
+                    tint = if (isFocused) Color.White else Color.White.copy(alpha = 0.94f),
                     modifier = Modifier.size(14.5.dp)
                 )
             }

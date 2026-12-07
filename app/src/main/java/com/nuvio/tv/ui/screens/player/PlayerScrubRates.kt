@@ -15,13 +15,13 @@ package com.nuvio.tv.ui.screens.player
  */
 object PlayerScrubRates {
     const val STEP_SHORT_MS = 10_000L
-    const val STEP_MEDIUM_MS = 15_000L
-    const val STEP_LONG_MS = 20_000L
-    const val STEP_VERY_LONG_MS = 30_000L
+    const val STEP_MEDIUM_MS = 30_000L
+    const val STEP_LONG_MS = 60_000L
+    const val STEP_VERY_LONG_MS = 180_000L
 
-    private const val MEDIUM_REPEAT_THRESHOLD = 6
-    private const val LONG_REPEAT_THRESHOLD = 20
-    private const val VERY_LONG_REPEAT_THRESHOLD = 40
+    private const val MEDIUM_REPEAT_THRESHOLD = 4
+    private const val LONG_REPEAT_THRESHOLD = 12
+    private const val VERY_LONG_REPEAT_THRESHOLD = 25
 
     /**
      * Returns the seek delta magnitude (always positive) for the given key

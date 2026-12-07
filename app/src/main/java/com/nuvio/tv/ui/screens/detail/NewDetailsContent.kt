@@ -677,6 +677,17 @@ internal fun NewDetailsContent(
                     }
                 }
             }
+            // 1b. How long to binge (below Ratings, above Cast — TV series only)
+            if (isSeries && meta.videos.isNotEmpty()) {
+                item(key = "nd_binge_time", contentType = "nd_binge_time") {
+                    RowScroll(rowSpec) {
+                        NdBingeTimeSection(
+                            meta = meta,
+                            accent = heroAccent
+                        )
+                    }
+                }
+            }
             // 2. Cast (below Ratings)
             if (resolvedCast.isNotEmpty()) {
                 item(key = "nd_cast", contentType = "nd_cast") {
@@ -2565,4 +2576,156 @@ private fun NdPortraitRecommendationsRow(
             }
         }
     }
+}
+
+
+@Composable
+private fun NdBingeTimeSection(
+    meta: Meta,
+    accent: Color
+) {
+    val bingeStats = remember(meta.id, meta.videos, meta.runtime) {
+        val regularEpisodes = meta.videos.filter { (it.season ?: 0) > 0 }
+        val targetEpisodes = regularEpisodes.ifEmpty { meta.videos }
+        if (targetEpisodes.isEmpty()) return@remember null
+        val fallbackRuntime = meta.runtime
+            ?.let { Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+            ?.takeIf { it in 5..240 }
+            ?: 42
+        val totalMinutes = targetEpisodes.sumOf { ep ->
+            ep.runtime?.takeIf { it in 3..240 } ?: fallbackRuntime
+        }
+        if (totalMinutes <= 0) return@remember null
+        val seasonCount = targetEpisodes.mapNotNull { it.season }.filter { it > 0 }.distinct().size.coerceAtLeast(1)
+        val totalHours = totalMinutes / 60.0
+        val nonstopDays = totalHours / 24.0
+        val threeHoursPerDayDays = kotlin.math.ceil(totalHours / 3.0).toInt().coerceAtLeast(1)
+        val totalLabel = if (totalHours >= 10.0) {
+            "${kotlin.math.round(totalHours).toInt()}"
+        } else {
+            String.format(java.util.Locale.US, "%.1f", totalHours)
+        }
+        val nonstopLabel = String.format(java.util.Locale.US, "%.1f", nonstopDays)
+        QuadBingeStats(
+            totalHoursValue = totalLabel,
+            nonstopDaysValue = nonstopLabel,
+            threeHoursDaysValue = "$threeHoursPerDayDays",
+            episodesCount = targetEpisodes.size,
+            seasonsCount = seasonCount
+        )
+    } ?: return
+
+    val glass = com.nuvio.tv.ui.theme.rememberPopupGlassTokens(accent)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "How long to binge",
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(glass.fill)
+                .border(1.dp, glass.border, RoundedCornerShape(14.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NdBingeStatTile(
+                value = bingeStats.totalHoursValue,
+                unit = "hours",
+                subtitle = "total watch time",
+                accent = accent,
+                modifier = Modifier.weight(1f)
+            )
+            NdBingeDivider(glass.divider)
+            NdBingeStatTile(
+                value = bingeStats.nonstopDaysValue,
+                unit = "days",
+                subtitle = "watching nonstop",
+                accent = accent,
+                modifier = Modifier.weight(1f)
+            )
+            NdBingeDivider(glass.divider)
+            NdBingeStatTile(
+                value = bingeStats.threeHoursDaysValue,
+                unit = "days",
+                subtitle = "at 3 h a day",
+                accent = accent,
+                modifier = Modifier.weight(1f)
+            )
+            NdBingeDivider(glass.divider)
+            NdBingeStatTile(
+                value = "${bingeStats.episodesCount}",
+                unit = "episodes",
+                subtitle = "in ${bingeStats.seasonsCount} ${if (bingeStats.seasonsCount == 1) "season" else "seasons"}",
+                accent = accent,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+private data class QuadBingeStats(
+    val totalHoursValue: String,
+    val nonstopDaysValue: String,
+    val threeHoursDaysValue: String,
+    val episodesCount: Int,
+    val seasonsCount: Int
+)
+
+@Composable
+private fun NdBingeStatTile(
+    value: String,
+    unit: String,
+    subtitle: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = value,
+                color = accent,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Text(
+                text = unit,
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 3.dp),
+                maxLines = 1
+            )
+        }
+        Text(
+            text = subtitle,
+            color = Color.White.copy(alpha = 0.62f),
+            fontSize = 12.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun NdBingeDivider(color: Color) {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(34.dp)
+            .background(color)
+    )
 }

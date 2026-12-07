@@ -62,6 +62,7 @@ import com.nuvio.tv.core.player.AutoPlayPreferences
 import com.nuvio.tv.core.streams.StreamQuality
 import com.nuvio.tv.core.streams.StreamQualityParser
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.domain.model.StreamBadge
 import java.util.Locale
 
 @Immutable
@@ -82,6 +83,8 @@ internal data class SleekStreamMetadata(
     val bitrateLabel: String?,
     val audioLanguages: String?,
     val subtitleLanguages: String?,
+    val runtimeLabel: String?,
+    val fallbackBadges: List<StreamBadge>,
     val rawFilename: String,
     val providerTag: String
 )
@@ -244,6 +247,23 @@ internal fun parseSleekStreamMetadata(
     } else {
         null
     }
+    val runtimeLabel = runtimeMinutes?.takeIf { it > 0 }?.let { mins ->
+        val h = mins / 60
+        val m = mins % 60
+        when {
+            h > 0 && m > 0 -> "${h}h ${m}m"
+            h > 0 -> "${h}h"
+            else -> "${m}m"
+        }
+    }
+    val fallbackBadges = buildList {
+        add(StreamBadge(name = resolutionLabel))
+        sourceTag?.let { add(StreamBadge(name = it)) }
+        hdrTag?.let { add(StreamBadge(name = it)) }
+        audioTag?.let { add(StreamBadge(name = it)) }
+        codecTag?.let { add(StreamBadge(name = it)) }
+        serviceTag?.let { add(StreamBadge(name = it)) }
+    }.distinctBy { it.name.lowercase(Locale.US) }
 
     val audioLangs = AUDIO_LANG_LINE_REGEX.find(combined)?.groupValues?.getOrNull(1)
         ?.trim()
@@ -285,6 +305,8 @@ internal fun parseSleekStreamMetadata(
         fileSizeNumber = sizeNum,
         fileSizeUnit = sizeUnit,
         bitrateLabel = bitrateLabel,
+        runtimeLabel = runtimeLabel,
+        fallbackBadges = fallbackBadges,
         audioLanguages = audioLangs,
         subtitleLanguages = subLangs,
         rawFilename = rawFilename,
@@ -556,9 +578,10 @@ internal fun SleekCinemaStreamCard(
                                     modifier = Modifier.padding(bottom = 1.dp)
                                 )
                             }
-                            meta.bitrateLabel?.let { bitrate ->
+                            val rightSub = listOfNotNull(meta.bitrateLabel, meta.runtimeLabel).joinToString(" · ")
+                            if (rightSub.isNotEmpty()) {
                                 Text(
-                                    text = bitrate,
+                                    text = rightSub,
                                     color = Color(0xFF9CA3AF),
                                     fontSize = 10.sp,
                                     maxLines = 1
@@ -568,94 +591,82 @@ internal fun SleekCinemaStreamCard(
                     }
                 }
 
-                // Compact expanded drawer when focused (no bloated Play button — OK plays immediately)
-                AnimatedVisibility(
-                    visible = isFocused,
-                    enter = fadeIn(tween(130)) + expandVertically(tween(150)),
-                    exit = fadeOut(tween(90)) + shrinkVertically(tween(110))
+                // Fixed-height compact footer on ALL cards (eliminates D-pad scroll jank and ensures
+                // consistent badges across every link).
+                val effectiveBadges = remember(stream.badges, meta.fallbackBadges) {
+                    if (stream.badges.isNotEmpty()) stream.badges else meta.fallbackBadges
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(Color.White.copy(alpha = 0.10f))
-                        )
-
-                        // Audio / Subtitles line (when language metadata is present)
-                        if (!meta.audioLanguages.isNullOrBlank() || !meta.subtitleLanguages.isNullOrBlank()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                meta.audioLanguages?.let { audio ->
-                                    Text(
-                                        text = "Audio: $audio",
-                                        color = Color(0xFFE5E7EB),
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                }
-                                meta.subtitleLanguages?.let { subs ->
-                                    Text(
-                                        text = "Subs: $subs",
-                                        color = Color(0xFFCBD5E1),
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                }
+                    if (!meta.audioLanguages.isNullOrBlank() || !meta.subtitleLanguages.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            meta.audioLanguages?.let { audio ->
+                                Text(
+                                    text = "Audio: $audio",
+                                    color = Color(0xFFE5E7EB),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                            meta.subtitleLanguages?.let { subs ->
+                                Text(
+                                    text = "Subs: $subs",
+                                    color = Color(0xFFCBD5E1),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                             }
                         }
+                    }
 
-                        // Badges row directly below Audio (shows all stream badges cleanly)
-                        if (stream.badges.isNotEmpty()) {
-                            StreamBadgeChips(
-                                badges = stream.badges,
-                                fileSizeBytes = null,
-                                showFileSizeBadge = false,
-                                animate = false,
-                                focused = true
-                            )
-                        }
+                    if (effectiveBadges.isNotEmpty()) {
+                        StreamBadgeChips(
+                            badges = effectiveBadges,
+                            fileSizeBytes = null,
+                            showFileSizeBadge = false,
+                            animate = false,
+                            focused = isFocused
+                        )
+                    }
 
-                        // Compact glass filename + provider footer bar
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color.Black.copy(alpha = 0.30f))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = meta.rawFilename,
-                                color = Color(0xFFD1D5DB),
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = meta.providerTag,
-                                color = Color(0xFF9CA3AF),
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                maxLines = 1
-                            )
-                        }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = if (isFocused) 0.34f else 0.20f))
+                            .padding(horizontal = 8.dp, vertical = 3.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = meta.rawFilename,
+                            color = Color(0xFFD1D5DB).copy(alpha = if (isFocused) 1f else 0.78f),
+                            fontSize = 9.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = meta.providerTag,
+                            color = Color(0xFF9CA3AF),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            maxLines = 1
+                        )
                     }
                 }
             }

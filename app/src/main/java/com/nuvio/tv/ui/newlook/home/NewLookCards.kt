@@ -329,7 +329,7 @@ internal fun ContinueWatchingCard(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 12.dp, bottom = if (hasProgress) 12.dp else 10.dp),
+                .padding(start = 14.dp, end = 12.dp, bottom = if (hasProgress) 22.dp else 12.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -396,10 +396,18 @@ internal fun ContinueWatchingCard(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .background(Color.White.copy(alpha = 0.28f))
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                    .height(4.5.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.30f))
             ) {
-                Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(progress!!.coerceIn(0f, 1f)).background(Color.White))
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(progress!!.coerceIn(0f, 1f))
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.96f))
+                )
             }
         }
     }

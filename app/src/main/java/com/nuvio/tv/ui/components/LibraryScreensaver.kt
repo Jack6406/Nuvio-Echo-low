@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,8 +46,12 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.request.crossfade
+import com.nuvio.tv.R
+import com.nuvio.tv.data.local.CustomBackdropStore
+import com.nuvio.tv.data.repository.MDBListRepository
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.repository.LibraryRepository
+import kotlinx.coroutines.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -132,16 +138,49 @@ object AppIdleTracker {
 
 @HiltViewModel
 class LibraryScreensaverViewModel @Inject constructor(
-    libraryRepository: LibraryRepository
+    libraryRepository: LibraryRepository,
+    private val mdbListRepository: MDBListRepository
 ) : ViewModel() {
+    private val _letterboxdRatings = MutableStateFlow<Map<String, Double>>(emptyMap())
+    val letterboxdRatings: StateFlow<Map<String, Double>> = _letterboxdRatings.asStateFlow()
+    private val inFlightLb = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     val movies: StateFlow<List<LibraryEntry>> = libraryRepository.libraryItems
         .map { entries ->
             entries.filter { entry ->
                 entry.type.equals("movie", ignoreCase = true) &&
-                    (!entry.background.isNullOrBlank() || !entry.poster.isNullOrBlank())
+                    resolveLandscapeBackdropUrl(entry) != null
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun ensureLetterboxdRating(entry: LibraryEntry) {
+        if (_letterboxdRatings.value.containsKey(entry.id) || !inFlightLb.add(entry.id)) return
+        viewModelScope.launch {
+            try {
+                val rating = runCatching {
+                    mdbListRepository.getLetterboxdRatingForItem(entry.id, entry.type)
+                }.getOrNull()
+                if (rating != null && rating > 0.0) {
+                    _letterboxdRatings.value = _letterboxdRatings.value + (entry.id to rating)
+                }
+            } finally {
+                inFlightLb.remove(entry.id)
+            }
+        }
+    }
+}
+
+private fun resolveLandscapeBackdropUrl(entry: LibraryEntry): String? {
+    val override = CustomBackdropStore.getOverride(entry.id)?.takeIf { it.isNotBlank() }
+    if (override != null) return override
+    val bg = entry.background?.trim()?.takeIf {
+        it.isNotBlank() && !it.contains("/poster/", ignoreCase = true)
+    }
+    if (bg != null) return bg
+    val imdb = entry.imdbId?.takeIf { it.isNotBlank() }
+        ?: Regex("(tt\\d{5,12})").find(entry.id)?.groupValues?.get(1)
+    return imdb?.let { "https://images.metahub.space/background/large/$it/img" }
 }
 
 @Composable
@@ -155,6 +194,7 @@ fun LibraryScreensaverOverlay(
     val lastInteractionMs by AppIdleTracker.lastInteractionMs.collectAsState()
     val isActive by AppIdleTracker.isScreensaverActive.collectAsState()
     val libraryMovies by viewModel.movies.collectAsState()
+    val letterboxdRatings by viewModel.letterboxdRatings.collectAsState()
 
     // Dismiss immediately if entering the player or if disabled
     LaunchedEffect(isOnPlayerRoute, timeoutOption, libraryMovies.isEmpty()) {
@@ -175,7 +215,7 @@ fun LibraryScreensaverOverlay(
         }
     }
 
-    val shuffled = remember(isActive, libraryMovies) {
+    val shuffled = remember(isActive) {
         if (isActive && libraryMovies.isNotEmpty()) libraryMovies.shuffled() else emptyList()
     }
     var currentIndex by remember(isActive) { mutableIntStateOf(0) }
@@ -206,7 +246,10 @@ fun LibraryScreensaverOverlay(
                     label = "screensaverBackdrop"
                 ) { movie ->
                     var logoFailed by remember(movie.id) { mutableStateOf(false) }
-                    val backdropUrl = movie.background?.takeIf { it.isNotBlank() } ?: movie.poster
+                    val backdropUrl = remember(movie.id) { resolveLandscapeBackdropUrl(movie) }
+                    LaunchedEffect(movie.id) {
+                        viewModel.ensureLetterboxdRating(movie)
+                    }
                     val backdropReq = remember(context, backdropUrl) {
                         backdropUrl?.let { url ->
                             ImageRequest.Builder(context)
@@ -229,6 +272,11 @@ fun LibraryScreensaverOverlay(
                                 model = backdropReq,
                                 contentDescription = movie.name,
                                 contentScale = ContentScale.Crop,
+                                onError = {
+                                    if (shuffled.size > 1) {
+                                        currentIndex = (currentIndex + 1) % shuffled.size
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -288,13 +336,51 @@ fun LibraryScreensaverOverlay(
                             }
 
                             val yearLine = movie.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }
-                            if (yearLine != null) {
-                                Text(
-                                    text = yearLine,
-                                    color = Color(0xFFCFDCE8).copy(alpha = 0.88f),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+                            val lbScore = letterboxdRatings[movie.id]?.takeIf { it > 0.0 }
+                            if (yearLine != null || lbScore != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (yearLine != null) {
+                                        Text(
+                                            text = yearLine,
+                                            color = Color(0xFFCFDCE8).copy(alpha = 0.88f),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    if (yearLine != null && lbScore != null) {
+                                        Text(
+                                            text = "•",
+                                            color = Color(0xFFCFDCE8).copy(alpha = 0.50f),
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                    if (lbScore != null) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            AsyncImage(
+                                                model = remember(context) {
+                                                    ImageRequest.Builder(context)
+                                                        .data(R.raw.mdblist_letterboxd)
+                                                        .build()
+                                                },
+                                                contentDescription = "Letterboxd",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = String.format(java.util.Locale.US, "%.1f", lbScore),
+                                                color = Color.White.copy(alpha = 0.92f),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             movie.description?.takeIf { it.isNotBlank() }?.let { plot ->

@@ -83,16 +83,32 @@ import androidx.compose.material.icons.outlined.Visibility
 
 /** A full-screen panel: black, and focus stays inside it until it closes. */
 @Composable
-private fun PanelFrame(content: @Composable () -> Unit) {
+private fun PanelFrame(
+    backdropUrl: String? = null,
+    content: @Composable () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xFF07090F))
             // Properties first: they apply to the next focus target, so this one is the panel's own group.
             // (After focusGroup() they landed on each list inside, which then couldn't be left.)
             .trapDpadFocus()
             .focusGroup()
-    ) { content() }
+    ) {
+        if (!backdropUrl.isNullOrBlank()) {
+            com.nuvio.tv.ui.newlook.home.AmbientPageWash(
+                url = backdropUrl,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(8, 10, 16, 178))
+            )
+        }
+        content()
+    }
 }
 
 /**
@@ -172,6 +188,7 @@ internal fun EpisodesPanel(
     var menuAnchor by remember { mutableStateOf(Rect.Zero) }
     var reviewsFor by remember { mutableStateOf<Video?>(null) }
     var refocusEpisode by remember { mutableStateOf<String?>(null) }
+    var focusedEpisodeThumb by remember(meta.id) { mutableStateOf<String?>(null) }
     val episodeFocus = remember { HashMap<String, FocusRequester>() }
     fun requesterFor(id: String) = episodeFocus.getOrPut(id) { FocusRequester() }
     val totalEpisodes = remember(meta.videos) { meta.videos.count { (it.season ?: 0) > 0 } }
@@ -268,7 +285,7 @@ internal fun EpisodesPanel(
         refocusEpisode = null
     }
 
-    PanelFrame {
+    PanelFrame(backdropUrl = focusedEpisodeThumb ?: meta.background ?: meta.poster) {
         Row(Modifier.fillMaxSize().alpha(if (menuFor != null) 0.3f else 1f)) {
             Column(
                 modifier = Modifier.width(272.dp).fillMaxHeight().padding(start = 32.dp, top = 36.dp),
@@ -374,7 +391,10 @@ internal fun EpisodesPanel(
                         },
                         onHold = { video, anchor -> menuAnchor = anchor; menuFor = video },
                         onPastEnd = { forward -> stepSeason(forward) },
-                        onFocused = onEpisodeFocused
+                        onFocused = { video ->
+                            focusedEpisodeThumb = video.thumbnail?.takeIf { it.isNotBlank() } ?: meta.background ?: meta.poster
+                            onEpisodeFocused(video)
+                        }
                     )
                 }
             }

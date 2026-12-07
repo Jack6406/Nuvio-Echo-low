@@ -1287,6 +1287,76 @@ private fun PlayerScreenContent(
         }
 
         val pauseTimeline by viewModel.playbackTimeline.collectAsState()
+        // Playback Start Format Toast (top-right frosted-glass pill; omits resolution as requested)
+        val startFormatLabel = remember(
+            uiState.currentStreamName,
+            uiState.streamInfoData.streamName,
+            uiState.streamInfoData.filename,
+            uiState.streamInfoData.audioCodec,
+            uiState.streamInfoData.audioChannels
+        ) {
+            val raw = listOfNotNull(
+                uiState.currentStreamName,
+                uiState.streamInfoData.streamName,
+                uiState.streamInfoData.filename
+            ).joinToString(" ")
+            val hdrTag = when {
+                Regex("(?<![a-z0-9])(dolby[ ._-]?vision|dovi|dv)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "HDR10"
+                Regex("(?<![a-z0-9])(hdr10\+|hdr10plus)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "HDR10+"
+                Regex("(?<![a-z0-9])(hdr10|hdr)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "HDR10"
+                else -> "SDR"
+            }
+            val audioTag = buildList {
+                val codec = uiState.streamInfoData.audioCodec?.uppercase()?.takeIf { it.isNotBlank() }
+                    ?: when {
+                        Regex("atmos", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "Atmos"
+                        Regex("truehd", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "TrueHD"
+                        Regex("eac3|e-ac-3|dd\+|ddp", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "DD+"
+                        Regex("ac3|dd5|dolby", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "DD"
+                        Regex("dts", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "DTS"
+                        Regex("aac", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "AAC"
+                        else -> null
+                    }
+                codec?.let(::add)
+                uiState.streamInfoData.audioChannels?.takeIf { it.isNotBlank() }?.let(::add)
+            }.joinToString(" ").takeIf { it.isNotBlank() }
+            listOfNotNull(hdrTag, audioTag).joinToString("  •  ")
+        }
+        var showStartFormatToast by remember(uiState.currentStreamUrl) { mutableStateOf(false) }
+        LaunchedEffect(uiState.currentStreamUrl, uiState.isPlaying) {
+            if (!uiState.currentStreamUrl.isNullOrBlank() && uiState.isPlaying && !showStartFormatToast) {
+                showStartFormatToast = true
+                kotlinx.coroutines.delay(3_500L)
+                showStartFormatToast = false
+            }
+        }
+        AnimatedVisibility(
+            visible = showStartFormatToast && startFormatLabel.isNotBlank() &&
+                !uiState.showPauseOverlay && !uiState.showLoadingOverlay && uiState.error == null,
+            enter = fadeIn(tween(240)),
+            exit = fadeOut(tween(320)),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 24.dp, end = 36.dp)
+                .zIndex(2.45f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(14, 16, 22, 168))
+                    .border(0.9.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = startFormatLabel,
+                    color = Color.White.copy(alpha = 0.94f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.3.sp
+                )
+            }
+        }
+
         PauseOverlay(
             visible = uiState.showPauseOverlay && !showCastOverlay && !showPlayerOptionsMenu && uiState.error == null &&
                 !uiState.showLoadingOverlay && !postPlayRecommendationState.isVisible,
