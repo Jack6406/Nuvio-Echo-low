@@ -258,11 +258,11 @@ internal fun parseSleekStreamMetadata(
     }
     val fallbackBadges = buildList {
         add(StreamBadge(name = resolutionLabel))
-        sourceTag?.let { add(StreamBadge(name = it)) }
+        sourceLine.takeIf { it.isNotBlank() }?.let { add(StreamBadge(name = it)) }
         hdrTag?.let { add(StreamBadge(name = it)) }
         audioTag?.let { add(StreamBadge(name = it)) }
         codecTag?.let { add(StreamBadge(name = it)) }
-        serviceTag?.let { add(StreamBadge(name = it)) }
+        if (isYourMedia) add(StreamBadge(name = "Your Media"))
     }.distinctBy { it.name.lowercase(Locale.US) }
 
     val audioLangs = AUDIO_LANG_LINE_REGEX.find(combined)?.groupValues?.getOrNull(1)

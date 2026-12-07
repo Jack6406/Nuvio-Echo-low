@@ -691,7 +691,7 @@ fun NuvioLegacyCircleIconButton(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = focusedContentColor,
+                    color = Color.White,
                     maxLines = 1
                 )
             }

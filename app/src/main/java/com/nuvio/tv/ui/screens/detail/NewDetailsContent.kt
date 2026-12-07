@@ -681,9 +681,12 @@ internal fun NewDetailsContent(
             if (isSeries && meta.videos.isNotEmpty()) {
                 item(key = "nd_binge_time", contentType = "nd_binge_time") {
                     RowScroll(rowSpec) {
+                        val bingeAccent = com.nuvio.tv.ui.screens.player.rememberDynamicArtworkAccent(
+                            activeBackdropUrl ?: meta.background ?: meta.poster
+                        )
                         NdBingeTimeSection(
                             meta = meta,
-                            accent = heroAccent
+                            accent = bingeAccent
                         )
                     }
                 }
