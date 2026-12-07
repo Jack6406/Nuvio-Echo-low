@@ -954,7 +954,7 @@ internal fun BackdropLayer(
         targetValue = when {
             isTrailerPlaying -> 0f
             isBackgroundTrailerVisible && isBackgroundTrailerRendered -> 0f
-            isScrolledPastHero -> 0.15f
+            isScrolledPastHero -> 0.58f
             else -> 1f
         },
         animationSpec = tween(durationMillis = if (isScrolledPastHero) 300 else 800),

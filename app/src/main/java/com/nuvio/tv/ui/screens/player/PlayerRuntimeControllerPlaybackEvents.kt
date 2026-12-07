@@ -281,7 +281,9 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     if (firstFrameReady && (_uiState.value.streamInfoData == null || _uiState.value.currentStreamBadges.isEmpty())) {
                         val info = buildStreamInfoData()
                         _uiState.update { it.copy(streamInfoData = info) }
-                        refreshCurrentStreamBadges()
+                        if (_uiState.value.currentStreamBadges.isEmpty()) {
+                            refreshCurrentStreamBadges()
+                        }
                     }
                     ensureSkipFileChecks(pos)
                     updateActiveSkipInterval(pos)
@@ -354,7 +356,9 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                 if (hasRenderedFirstFrame && (_uiState.value.streamInfoData == null || _uiState.value.currentStreamBadges.isEmpty())) {
                     val info = buildStreamInfoData()
                     _uiState.update { it.copy(streamInfoData = info) }
-                    refreshCurrentStreamBadges()
+                    if (_uiState.value.currentStreamBadges.isEmpty()) {
+                        refreshCurrentStreamBadges()
+                    }
                 }
                 ensureSkipFileChecks(pos)
                 updateActiveSkipInterval(pos)

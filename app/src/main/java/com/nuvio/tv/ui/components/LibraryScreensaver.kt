@@ -47,10 +47,13 @@ import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import com.nuvio.tv.R
+import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.CustomBackdropStore
 import com.nuvio.tv.data.repository.MDBListRepository
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.repository.LibraryRepository
+import com.nuvio.tv.domain.repository.MetaRepository
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -139,11 +142,16 @@ object AppIdleTracker {
 @HiltViewModel
 class LibraryScreensaverViewModel @Inject constructor(
     libraryRepository: LibraryRepository,
-    private val mdbListRepository: MDBListRepository
+    private val mdbListRepository: MDBListRepository,
+    private val metaRepository: MetaRepository
 ) : ViewModel() {
     private val _letterboxdRatings = MutableStateFlow<Map<String, Double>>(emptyMap())
     val letterboxdRatings: StateFlow<Map<String, Double>> = _letterboxdRatings.asStateFlow()
     private val inFlightLb = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private val _descriptions = MutableStateFlow<Map<String, String>>(emptyMap())
+    val descriptions: StateFlow<Map<String, String>> = _descriptions.asStateFlow()
+    private val inFlightDesc = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     val movies: StateFlow<List<LibraryEntry>> = libraryRepository.libraryItems
         .map { entries ->
@@ -166,6 +174,34 @@ class LibraryScreensaverViewModel @Inject constructor(
                 }
             } finally {
                 inFlightLb.remove(entry.id)
+            }
+        }
+    }
+
+    fun ensureDescription(entry: LibraryEntry) {
+        if (!entry.description.isNullOrBlank()) return
+        if (_descriptions.value.containsKey(entry.id)) return
+        val cached = metaRepository.getCachedMeta(entry.type, entry.id)?.description?.trim()?.takeIf { it.isNotBlank() }
+        if (cached != null) {
+            _descriptions.value = _descriptions.value + (entry.id to cached)
+            return
+        }
+        if (!inFlightDesc.add(entry.id)) return
+        viewModelScope.launch {
+            try {
+                val result = runCatching {
+                    metaRepository.getMetaFromAllAddons(
+                        type = entry.type,
+                        id = entry.id,
+                        sourceAddonBaseUrl = entry.addonBaseUrl
+                    ).firstOrNull { it is NetworkResult.Success }
+                }.getOrNull()
+                val desc = (result as? NetworkResult.Success)?.data?.description?.trim()?.takeIf { it.isNotBlank() }
+                if (desc != null) {
+                    _descriptions.value = _descriptions.value + (entry.id to desc)
+                }
+            } finally {
+                inFlightDesc.remove(entry.id)
             }
         }
     }
@@ -195,6 +231,7 @@ fun LibraryScreensaverOverlay(
     val isActive by AppIdleTracker.isScreensaverActive.collectAsState()
     val libraryMovies by viewModel.movies.collectAsState()
     val letterboxdRatings by viewModel.letterboxdRatings.collectAsState()
+    val descriptions by viewModel.descriptions.collectAsState()
 
     // Dismiss immediately if entering the player or if disabled
     LaunchedEffect(isOnPlayerRoute, timeoutOption, libraryMovies.isEmpty()) {
@@ -249,6 +286,12 @@ fun LibraryScreensaverOverlay(
                     val backdropUrl = remember(movie.id) { resolveLandscapeBackdropUrl(movie) }
                     LaunchedEffect(movie.id) {
                         viewModel.ensureLetterboxdRating(movie)
+                        viewModel.ensureDescription(movie)
+                        val nextMovie = shuffled.getOrNull((currentIndex + 1) % shuffled.size.coerceAtLeast(1))
+                        if (nextMovie != null && nextMovie.id != movie.id) {
+                            viewModel.ensureLetterboxdRating(nextMovie)
+                            viewModel.ensureDescription(nextMovie)
+                        }
                     }
                     val backdropReq = remember(context, backdropUrl) {
                         backdropUrl?.let { url ->
@@ -383,7 +426,9 @@ fun LibraryScreensaverOverlay(
                                 }
                             }
 
-                            movie.description?.takeIf { it.isNotBlank() }?.let { plot ->
+                            val resolvedDescription = movie.description?.takeIf { it.isNotBlank() }
+                                ?: descriptions[movie.id]
+                            resolvedDescription?.let { plot ->
                                 Text(
                                     text = plot,
                                     color = Color.White.copy(alpha = 0.88f),

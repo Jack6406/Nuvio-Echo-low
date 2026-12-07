@@ -44,10 +44,35 @@ private const val CLOUD_LIBRARY_AUTO_NEXT_TIMEOUT_MS = 65_000L
 internal fun PlayerRuntimeController.refreshCurrentStreamBadges() {
     scope.launch(kotlinx.coroutines.Dispatchers.Default) {
         val state = _uiState.value
+        val targetUrl = state.currentStreamUrl?.takeIf { it.isNotBlank() } ?: currentStreamUrl.takeIf { it.isNotBlank() }
+        val targetHash = state.currentStreamInfoHash?.takeIf { it.isNotBlank() } ?: navigationArgs.infoHash?.takeIf { it.isNotBlank() }
+        val targetFilename = (state.streamInfoData?.filename ?: currentFilename ?: state.currentStreamTitle)
+            ?.trim()?.takeIf { it.isNotBlank() }
+        val targetDescription = (state.currentStreamDescription ?: currentStreamDescription)
+            ?.trim()?.takeIf { it.isNotBlank() }
+
         val matchedFromSources = state.sourceAllStreams.firstOrNull { s ->
-            (!state.currentStreamUrl.isNullOrBlank() && s.url == state.currentStreamUrl) ||
-                (!state.currentStreamInfoHash.isNullOrBlank() && s.infoHash.equals(state.currentStreamInfoHash, ignoreCase = true)) ||
-                (!state.currentStreamName.isNullOrBlank() && s.name == state.currentStreamName && s.addonName == state.currentStreamAddonName)
+            (targetUrl != null && s.url == targetUrl) ||
+                (targetHash != null && s.infoHash.equals(targetHash, ignoreCase = true) &&
+                    (state.currentStreamFileIdx == null || s.fileIdx == state.currentStreamFileIdx)) ||
+                (targetFilename != null && (
+                    s.behaviorHints?.filename.equals(targetFilename, ignoreCase = true) ||
+                        s.clientResolve?.filename.equals(targetFilename, ignoreCase = true) ||
+                        s.title.equals(targetFilename, ignoreCase = true)
+                    )) ||
+                (targetDescription != null &&
+                    s.description?.trim().equals(targetDescription, ignoreCase = true) &&
+                    s.name == state.currentStreamName &&
+                    s.addonName == state.currentStreamAddonName)
+        }
+        val selectedAudio = state.audioTracks.getOrNull(state.selectedAudioTrackIndex)
+        val audioChannelHint = selectedAudio?.channelCount?.let { ch ->
+            when {
+                ch >= 8 -> "7.1"
+                ch >= 6 -> "5.1"
+                ch == 2 -> "2.0"
+                else -> null
+            }
         }
         val syntheticStream = matchedFromSources ?: Stream(
             name = state.currentStreamName ?: streamName,
@@ -57,6 +82,8 @@ internal fun PlayerRuntimeController.refreshCurrentStreamBadges() {
                 state.streamInfoData?.filename ?: currentFilename,
                 state.streamInfoData?.videoCodec,
                 state.streamInfoData?.audioCodec,
+                selectedAudio?.codec,
+                audioChannelHint,
                 state.streamInfoData?.videoWidth?.takeIf { it > 0 }?.let { w ->
                     when {
                         w >= 3800 -> "2160p 4K"

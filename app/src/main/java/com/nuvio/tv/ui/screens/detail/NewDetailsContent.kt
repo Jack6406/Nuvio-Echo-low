@@ -522,18 +522,18 @@ internal fun NewDetailsContent(
             onTrailerProgressChanged = onTrailerProgressChanged,
             onTrailerEnded = onTrailerEnded,
             isScrolledPastHero = scrolledPast,
-            leftGradient = leftGradient,
+            leftGradient = emptyGradient,
             bottomGradient = emptyGradient,
             pauseBackgroundTrailer = !playFocused,
             onBackgroundTrailerShowing = { trailerShowing = it }
         )
-        // Hero bottom-left gradient scrim + smooth scroll-down backdrop dim veil (matching Nuvio Legacy).
+        // Hero bottom-left gradient scrim + balanced scroll-down veil so backdrop stays visible behind crisp text.
         val scrimAlpha by animateFloatAsState(
             if (state.isTrailerPlaying || scrolledPast || immersive) 0f else 0.85f,
             tween(if (scrolledPast) 280 else 650), label = "ndScrim"
         )
         val scrollDimAlpha by animateFloatAsState(
-            if (scrolledPast && !state.isTrailerPlaying) 0.80f else 0f,
+            if (scrolledPast && !state.isTrailerPlaying) 0.36f else 0f,
             tween(340), label = "ndScrollDim"
         )
         Box(

@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.search
 
+import com.nuvio.tv.ui.newlook.underSidebar
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 
@@ -79,11 +80,20 @@ fun DiscoverScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val focusedDiscoverUrl = remember(discoverFocusedItemIndex, uiState.discoverResults) {
+        val item = uiState.discoverResults.getOrNull(discoverFocusedItemIndex)
+            ?: uiState.discoverResults.firstOrNull()
+        item?.backdropUrl ?: item?.background ?: item?.poster
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NuvioTheme.colors.Background)
     ) {
+        com.nuvio.tv.ui.newlook.home.AmbientPageWash(
+            url = focusedDiscoverUrl,
+            modifier = Modifier.fillMaxSize().underSidebar()
+        )
         if (uiState.discoverLocation == DiscoverLocation.OFF) {
             EmptyScreenState(
                 title = stringResource(R.string.discover_disabled_title),
