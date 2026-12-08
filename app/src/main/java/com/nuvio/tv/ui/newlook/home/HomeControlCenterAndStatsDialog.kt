@@ -239,7 +239,7 @@ internal fun HomeTopRightClockIsland(
 
 private fun formatCurrentClock(context: Context): String {
     val is24Hour = runCatching { DateFormat.is24HourFormat(context) }.getOrDefault(false)
-    val pattern = if (is24Hour) "HH:mm" else "h:mm a"
+    val pattern = "h:mm a"
     return SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
 }
 

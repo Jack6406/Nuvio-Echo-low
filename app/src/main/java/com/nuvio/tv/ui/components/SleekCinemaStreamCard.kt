@@ -322,6 +322,7 @@ internal fun SleekCinemaStreamCard(
     isCurrentStream: Boolean = false,
     isBestMatch: Boolean = false,
     compact: Boolean = false,
+    dynamicAccent: Color? = null,
     focusRequester: FocusRequester? = null,
     onFocusChanged: ((Boolean) -> Unit)? = null,
     onUpKey: (() -> Unit)? = null,
@@ -333,37 +334,38 @@ internal fun SleekCinemaStreamCard(
     var isFocused by remember { mutableStateOf(false) }
 
     val cardShape = RoundedCornerShape(12.dp)
+    val resolvedAccent = dynamicAccent ?: Color(0xFFF3C653)
     val (tileBg, tileBorder, resTextColor, accentColor) = when (meta.qualityTier) {
         StreamQuality.P2160 -> QuadColor(
-            Color(0xFF2B2414).copy(alpha = 0.72f),
-            Color(0xFF8C6B28).copy(alpha = 0.75f),
-            Color(0xFFF3C653),
-            Color(0xFFF3C653)
+            resolvedAccent.copy(alpha = 0.24f),
+            resolvedAccent.copy(alpha = 0.68f),
+            resolvedAccent,
+            resolvedAccent
         )
         StreamQuality.P1080 -> QuadColor(
-            Color(0xFF10243D).copy(alpha = 0.72f),
-            Color(0xFF3567A8).copy(alpha = 0.75f),
-            Color(0xFF60A5FA),
-            Color(0xFF60A5FA)
+            resolvedAccent.copy(alpha = 0.20f),
+            resolvedAccent.copy(alpha = 0.62f),
+            resolvedAccent,
+            resolvedAccent
         )
         else -> QuadColor(
-            Color(0xFF1A1E28).copy(alpha = 0.65f),
-            Color.White.copy(alpha = 0.18f),
-            Color(0xFFD1D5DB),
-            Color(0xFF9CA3AF)
+            Color.White.copy(alpha = 0.10f),
+            Color.White.copy(alpha = 0.24f),
+            Color.White.copy(alpha = 0.90f),
+            resolvedAccent
         )
     }
 
-    // Transparent glass surface so backdrop artwork stays visible through the cards
+    // Clear neutral frosted-glass surface (no dark/blue tint) so artwork shines through
     val containerBg = if (isFocused) {
-        Color(0xFF141824).copy(alpha = 0.64f)
+        Color.White.copy(alpha = 0.24f)
     } else {
-        Color(0xFF0B0E16).copy(alpha = 0.42f)
+        Color.White.copy(alpha = 0.06f)
     }
     val borderColor = when {
-        isFocused -> Color.White.copy(alpha = 0.42f)
-        isCurrentStream -> Color(0xFF34D399).copy(alpha = 0.65f)
-        else -> Color.White.copy(alpha = 0.13f)
+        isFocused -> Color.White.copy(alpha = 0.56f)
+        isCurrentStream -> Color(0xFF34D399).copy(alpha = 0.72f)
+        else -> Color.White.copy(alpha = 0.16f)
     }
 
     Card(
@@ -394,7 +396,7 @@ internal fun SleekCinemaStreamCard(
             ),
         colors = CardDefaults.colors(
             containerColor = containerBg,
-            focusedContainerColor = Color(0xFF141824).copy(alpha = 0.64f)
+            focusedContainerColor = Color.White.copy(alpha = 0.24f)
         ),
         shape = CardDefaults.shape(shape = cardShape),
         border = CardDefaults.border(
@@ -428,8 +430,8 @@ internal fun SleekCinemaStreamCard(
                 modifier = Modifier
                     .weight(1f)
                     .padding(
-                        horizontal = if (compact) 10.dp else 12.dp,
-                        vertical = if (compact) 7.dp else 8.dp
+                        horizontal = if (compact) 8.dp else 10.dp,
+                        vertical = if (compact) 5.dp else 6.dp
                     )
             ) {
                 // Compact primary row: [Resolution/Cached Tile] [Source + Chips] [Size + Bitrate]
@@ -441,7 +443,7 @@ internal fun SleekCinemaStreamCard(
                     // Compact Resolution + Cache status tile
                     Column(
                         modifier = Modifier
-                            .width(if (compact) 56.dp else 62.dp)
+                            .width(if (compact) 50.dp else 54.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(tileBg)
                             .border(1.dp, tileBorder, RoundedCornerShape(8.dp))
@@ -452,7 +454,7 @@ internal fun SleekCinemaStreamCard(
                         Text(
                             text = meta.resolutionLabel,
                             color = resTextColor,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )

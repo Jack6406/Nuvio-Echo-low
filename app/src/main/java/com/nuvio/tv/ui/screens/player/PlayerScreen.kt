@@ -1307,21 +1307,8 @@ private fun PlayerScreenContent(
                 Regex("(?<![a-z0-9])(hdr10|hdr)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "HDR10"
                 else -> "SDR"
             }
-            val audioTag = buildList {
-                val codec = infoData?.audioCodec?.uppercase()?.takeIf { it.isNotBlank() }
-                    ?: when {
-                        Regex("atmos", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "Atmos"
-                        Regex("truehd", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "TrueHD"
-                        Regex("eac3|e-ac-3|dd\\+|ddp", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "DD+"
-                        Regex("ac3|dd5|dolby", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "DD"
-                        Regex("dts", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "DTS"
-                        Regex("aac", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> "AAC"
-                        else -> null
-                    }
-                codec?.let(::add)
-                infoData?.audioChannels?.takeIf { it.isNotBlank() }?.let(::add)
-            }.joinToString(" ").takeIf { it.isNotBlank() }
-            listOfNotNull(hdrTag, audioTag).joinToString("  •  ")
+            // Show SDR / HDR dynamic range badge only (no audio info or resolution)
+            hdrTag
         }
         // Free poster/backdrop RAM from Coil cache when entering Player (1 GB Fire TV Stick optimization)
         LaunchedEffect(Unit) {
@@ -3483,7 +3470,7 @@ private fun PlayerClockOverlay(
 ) {
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val context = LocalContext.current
-    val timeFormatter = remember(context) { DateFormat.getTimeFormat(context) }
+    val timeFormatter = remember(context) { java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()) }
 
     LaunchedEffect(Unit) {
         while (true) {

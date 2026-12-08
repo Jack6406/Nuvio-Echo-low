@@ -83,6 +83,7 @@ internal fun StreamItem(
     showFileSizeBadges: Boolean = true,
     showAddonLogo: Boolean = true,
     badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
+    dynamicAccent: Color? = null,
     onClick: () -> Unit,
     onFocusChanged: ((Boolean) -> Unit)? = null,
     onUpKey: (() -> Unit)? = null
@@ -93,6 +94,7 @@ internal fun StreamItem(
         runtimeMinutes = runtimeMinutes,
         isCurrentStream = isCurrentStream,
         compact = true,
+        dynamicAccent = dynamicAccent,
         focusRequester = if (requestInitialFocus) focusRequester else null,
         onFocusChanged = onFocusChanged,
         onUpKey = onUpKey

@@ -239,7 +239,7 @@ internal fun StreamSourcesSidePanel(
             ) {
                 Text(
                     text = stringResource(R.string.sources_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = Color.White
                 )
 
@@ -463,9 +463,11 @@ internal fun StreamSourcesSidePanel(
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->
+                            val dynamicAccent = rememberDynamicArtworkAccent(uiState.backdrop ?: uiState.poster)
                             StreamItem(
                                 stream = stream,
                                 runtimeMinutes = runtimeMinutes,
+                                dynamicAccent = dynamicAccent,
                                 focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
                                 isCurrentStream = index == currentStreamIndex,
                                 showFileSizeBadges = uiState.showFileSizeBadges,

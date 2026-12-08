@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -472,13 +473,17 @@ fun StreamScreen(
                     hasTorbox = hasTorboxStream,
                     hasCached = hasCachedStream,
                     modifier = Modifier
-                        .weight(0.36f)
+                        .weight(0.52f)
                         .fillMaxHeight()
                 )
 
                 // Right side - Sleek Cinema Streams container
+                val streamDynamicAccent = com.nuvio.tv.ui.screens.player.rememberDynamicArtworkAccent(
+                    uiState.backdrop ?: uiState.poster
+                )
                 RightStreamSection(
                     isLoading = uiState.isLoading,
+                    dynamicAccent = streamDynamicAccent,
                     error = uiState.error,
                     streams = uiState.filteredStreams,
                     availableAddons = uiState.availableAddons,
@@ -527,7 +532,7 @@ fun StreamScreen(
                     onStreamFocused = viewModel::onStreamFocused,
                     hazeState = streamHazeState,
                     modifier = Modifier
-                        .weight(0.64f)
+                        .weight(0.48f)
                         .fillMaxHeight()
                 )
             }
@@ -795,6 +800,7 @@ private fun LeftContentSection(
 @Composable
 private fun RightStreamSection(
     isLoading: Boolean,
+    dynamicAccent: Color? = null,
     error: String?,
     streams: List<Stream>,
     availableAddons: List<String>,
@@ -1038,12 +1044,20 @@ private fun RightStreamSection(
                             Modifier
                         }
                     )
+                    .background(Color.Black.copy(alpha = 0.14f))
                     .background(
-                        if (hazeState != null) {
-                            Color(0xFF0A0D14).copy(alpha = 0.28f)
-                        } else {
-                            Color(0xFF0A0D14).copy(alpha = 0.42f)
-                        }
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.18f),
+                                Color.White.copy(alpha = 0.11f),
+                                Color.White.copy(alpha = 0.15f)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = 0.28f),
+                        shape = RoundedCornerShape(NuvioTheme.radii.xl)
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -1064,6 +1078,7 @@ private fun RightStreamSection(
                         StreamsList(
                             streams = displayedStreams,
                             runtimeMinutes = runtimeMinutes,
+                            dynamicAccent = dynamicAccent,
                             highlightFirstBestMatch = sortByBestMatch,
                             onStreamSelected = onStreamSelected,
                             focusedStreamIndex = focusedStreamIndex,
@@ -1185,6 +1200,7 @@ private fun EmptyState() {
 private fun StreamsList(
     streams: List<Stream>,
     runtimeMinutes: Int? = null,
+    dynamicAccent: Color? = null,
     highlightFirstBestMatch: Boolean = false,
     onStreamSelected: (Stream) -> Unit,
     focusedStreamIndex: Int = 0,
@@ -1345,6 +1361,7 @@ private fun StreamsList(
                 StreamCard(
                     stream = stream,
                     runtimeMinutes = runtimeMinutes,
+                    dynamicAccent = dynamicAccent,
                     isBestMatch = highlightFirstBestMatch && index == 0,
                     showFileSizeBadges = showFileSizeBadges,
                     showAddonLogo = showAddonLogo,
@@ -1380,6 +1397,7 @@ private fun StreamsList(
 private fun StreamCard(
     stream: Stream,
     runtimeMinutes: Int? = null,
+    dynamicAccent: Color? = null,
     isBestMatch: Boolean = false,
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
@@ -1395,7 +1413,8 @@ private fun StreamCard(
         onClick = onClick,
         runtimeMinutes = runtimeMinutes,
         isBestMatch = isBestMatch,
-        compact = false,
+        compact = true,
+        dynamicAccent = dynamicAccent,
         focusRequester = focusRequester,
         onFocusChanged = onFocusChanged,
         onUpKey = onUpKey

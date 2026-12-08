@@ -118,12 +118,13 @@ internal val PlayerLiquidGlassModalShape = RoundedCornerShape(18.dp)
  */
 internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassModalShape): Modifier = this
     .clip(shape)
+    .background(Color.Black.copy(alpha = 0.16f))
     .background(
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF1C1C1E).copy(alpha = 0.42f),
-                Color(0xFF121214).copy(alpha = 0.48f),
-                Color(0xFF0C0C0E).copy(alpha = 0.54f)
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.13f),
+                Color.White.copy(alpha = 0.17f)
             )
         )
     )
@@ -131,15 +132,15 @@ internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassMod
         width = 1.dp,
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.32f),
-                Color.White.copy(alpha = 0.15f),
-                Color.White.copy(alpha = 0.24f)
+                Color.White.copy(alpha = 0.42f),
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.30f)
             )
         ),
         shape = shape
     )
 
-/** Formats live clock ("HH:mm") and optional "ends at HH:mm" when [remainingMs] > 0. */
+/** Formats live clock ("h:mm a") and optional "ends at h:mm a" when [remainingMs] > 0. */
 @Composable
 internal fun PlayerGlassClockRow(
     remainingMs: Long,
@@ -152,7 +153,7 @@ internal fun PlayerGlassClockRow(
             nowMs = System.currentTimeMillis()
         }
     }
-    val formatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val formatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val nowText = remember(nowMs) { formatter.format(Date(nowMs)) }
     val endsAtText = remember(nowMs, remainingMs) {
         if (remainingMs > 60_000L) formatter.format(Date(nowMs + remainingMs)) else null

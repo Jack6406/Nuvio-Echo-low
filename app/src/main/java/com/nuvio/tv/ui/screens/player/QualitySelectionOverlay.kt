@@ -110,14 +110,16 @@ internal fun QualitySelectionOverlay(
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = PaddingValues(top = 20.dp, end = 24.dp, start = 24.dp, bottom = 20.dp)
+        overlayTint = Color.Transparent,
+        drawShade = false,
+        contentPadding = PaddingValues(top = 18.dp, end = 22.dp, start = 22.dp, bottom = 18.dp)
     ) {
         Column(
             modifier = Modifier
-                .width(340.dp)
+                .width(320.dp)
                 .align(Alignment.TopEnd)
                 .playerLiquidGlassModal()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
         ) {
             PlayerGlassModalHeader(title = title, remainingMs = remainingMs)
