@@ -481,7 +481,7 @@ private fun LibraryHeader(
                 ClassicMediaFilter.ALL, ClassicMediaFilter.WATCHED_HISTORY -> "All"
             }
             BinsSortPill(
-                label = mediaPillLabel,
+                value = mediaPillLabel,
                 requester = focus["pill:media_filter"],
                 onClick = onMedia,
                 onBounds = onMediaBounds

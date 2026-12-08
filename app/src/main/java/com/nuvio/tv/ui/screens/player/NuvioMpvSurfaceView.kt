@@ -16,6 +16,8 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : SurfaceView(context, attrs) {
 
+    val mpv: MpvStubHandle = MpvStubHandle()
+
     fun ensureInitialized() = Unit
 
     fun setMedia(url: String, headers: Map<String, String>, startPositionMs: Long = 0L) = Unit
@@ -122,4 +124,12 @@ internal fun isMpvPositionFromMediaRequest(
     if (requestedUrl == null) return true
     if (currentPath.isNullOrEmpty()) return false
     return currentPath == requestedUrl || currentPath != pathAtRequest
+}
+
+
+class MpvStubHandle {
+    fun getPropertyBoolean(property: String): Boolean? = null
+    fun getPropertyInt(property: String): Int? = null
+    fun getPropertyDouble(property: String): Double? = null
+    fun getPropertyString(property: String): String? = null
 }
