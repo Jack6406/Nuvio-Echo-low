@@ -412,9 +412,9 @@ private fun SubtitleCompactRow(
         border = CardDefaults.border(
             border = Border(
                 BorderStroke(0.75.dp, Color.White.copy(alpha = if (selected) 0.28f else 0.12f)),
-                shape
+                shape = shape
             ),
-            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.70f)), shape)
+            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.70f)), shape = shape)
         ),
         scale = CardDefaults.scale(focusedScale = 1.01f, pressedScale = 1f)
     ) {
@@ -514,8 +514,8 @@ private fun SubtitleStyleCompactRow(
         ),
         shape = CardDefaults.shape(shape),
         border = CardDefaults.border(
-            border = Border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), shape),
-            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.65f)), shape)
+            border = Border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), shape = shape),
+            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.65f)), shape = shape)
         ),
         scale = CardDefaults.scale(focusedScale = 1.01f, pressedScale = 1f)
     ) {

@@ -463,7 +463,7 @@ internal fun StreamSourcesSidePanel(
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->
-                            val dynamicAccent = rememberDynamicArtworkAccent(uiState.backdrop ?: uiState.poster)
+                            val dynamicAccent = rememberDynamicArtworkAccent(uiState.backdrop)
                             StreamItem(
                                 stream = stream,
                                 runtimeMinutes = runtimeMinutes,

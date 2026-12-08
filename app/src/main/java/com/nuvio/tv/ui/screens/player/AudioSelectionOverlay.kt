@@ -61,14 +61,6 @@ import com.nuvio.tv.ui.util.languageCodeToName
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-private const val AUDIO_DELAY_STEP_MS = 50
-private const val AUDIO_DELAY_MIN_MS = -60_000
-private const val AUDIO_DELAY_MAX_MS = 60_000
-private const val AUDIO_AMPLIFICATION_MIN_DB = 0
-private const val AUDIO_AMPLIFICATION_MAX_DB = 10
-private const val CENTER_MIX_LEVEL_MIN_DB = -12
-private const val CENTER_MIX_LEVEL_MAX_DB = 12
-
 @Composable
 internal fun AudioSelectionOverlay(
     visible: Boolean,
@@ -340,8 +332,8 @@ private fun AudioCompactControlRow(
         ),
         shape = CardDefaults.shape(shape),
         border = CardDefaults.border(
-            border = Border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), shape),
-            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.65f)), shape)
+            border = Border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), shape = shape),
+            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.65f)), shape = shape)
         ),
         scale = CardDefaults.scale(focusedScale = 1.01f, pressedScale = 1f)
     ) {
@@ -420,9 +412,9 @@ private fun AudioCompactTrackRow(
         border = CardDefaults.border(
             border = Border(
                 BorderStroke(0.75.dp, Color.White.copy(alpha = if (selected) 0.28f else 0.12f)),
-                shape
+                shape = shape
             ),
-            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.70f)), shape)
+            focusedBorder = Border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.70f)), shape = shape)
         ),
         scale = CardDefaults.scale(focusedScale = 1.01f, pressedScale = 1f)
     ) {
