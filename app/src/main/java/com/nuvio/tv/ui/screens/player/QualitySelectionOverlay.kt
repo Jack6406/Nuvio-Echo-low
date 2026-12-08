@@ -82,7 +82,9 @@ internal fun QualitySelectionOverlay(
     autoShown: Boolean = false,
     /** Auto is the picked quality (the playing one is then only labelled, not ticked). */
     autoActive: Boolean = false,
-    onAutoSelected: () -> Unit = {}
+    onAutoSelected: () -> Unit = {},
+    title: String = "",
+    remainingMs: Long = 0L
 ) {
     // Built only while the menu is open; the source list also changes behind the Sources panel.
     val options = if (visible) {
@@ -108,27 +110,44 @@ internal fun QualitySelectionOverlay(
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 28.dp, bottom = 64.dp)
+        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 32.dp)
     ) {
         Column(
             modifier = Modifier
-                .width(460.dp)
-                .align(Alignment.BottomStart),
+                .width(540.dp)
+                .align(Alignment.Center)
+                .playerLiquidGlassModal()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
         ) {
-            if (sectionTabs != null) sectionTabs() else Text(
-                text = stringResource(R.string.quality_menu_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White
-            )
+            PlayerGlassModalHeader(title = title, remainingMs = remainingMs)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (sectionTabs != null) sectionTabs() else Text(
+                    text = stringResource(R.string.quality_menu_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White
+                )
+                val optCount = options.size + if (autoShown) 1 else 0
+                if (optCount > 0) {
+                    Text(
+                        text = if (optCount == 1) "1 option" else "$optCount options",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.72f)
+                    )
+                }
+            }
             Text(
                 text = stringResource(
                     if (isLoading && options.isEmpty()) R.string.quality_menu_loading
                     else R.string.quality_menu_subtitle
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = NuvioTheme.colors.TextTertiary,
-                modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)
+                color = Color.White.copy(alpha = 0.70f),
+                modifier = Modifier.padding(bottom = NuvioTheme.spacing.xs)
             )
             if (autoShown) {
                 AutoQualityRow(
@@ -147,6 +166,15 @@ internal fun QualitySelectionOverlay(
                     onClick = { onQualitySelected(option.quality) }
                 )
             }
+            val totalOpts = options.size + if (autoShown) 1 else 0
+            val activePos = if (totalOpts > 0) {
+                val idx = if (autoFocused) 0 else options.indexOfFirst { it.isCurrent }.coerceAtLeast(0) + if (autoShown) 1 else 0
+                "${idx + 1} of $totalOpts"
+            } else null
+            PlayerGlassFooter(
+                leftText = activePos,
+                hints = listOf("OK" to "Select", "Back" to "Close")
+            )
         }
     }
 }
@@ -172,7 +200,7 @@ private fun AutoQualityRow(
             )
         }
         if (selected) {
-            Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = NuvioTheme.colors.OnSecondary)
+            Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color(0xFFFFB74D))
         }
     }
 }
@@ -189,7 +217,7 @@ private fun QualityRow(
         QualityLabels(option.quality, primary = primary, secondary = secondary)
         Column(horizontalAlignment = Alignment.End) {
             when {
-                ticked -> Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = NuvioTheme.colors.OnSecondary)
+                ticked -> Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color(0xFFFFB74D))
                 // Auto is picked: the quality it's playing is labelled, not ticked.
                 option.isCurrent -> Text(
                     text = stringResource(R.string.quality_playing),
@@ -231,8 +259,8 @@ private fun QualityCard(
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         colors = CardDefaults.colors(
-            containerColor = if (selected) NuvioTheme.colors.Secondary else Color.Transparent,
-            focusedContainerColor = if (selected) NuvioTheme.colors.Secondary else Color.White.copy(alpha = 0.12f)
+            containerColor = if (selected) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f),
+            focusedContainerColor = Color.White.copy(alpha = 0.26f)
         ),
         shape = CardDefaults.shape(shape),
         border = CardDefaults.border(
@@ -241,8 +269,8 @@ private fun QualityCard(
         ),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
-        val primary = if (selected) NuvioTheme.colors.OnSecondary else Color.White
-        val secondary = if (selected) NuvioTheme.colors.OnSecondary.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.72f)
+        val primary = Color.White
+        val secondary = Color.White.copy(alpha = 0.76f)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

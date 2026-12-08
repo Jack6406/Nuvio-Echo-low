@@ -2,25 +2,39 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -35,6 +49,10 @@ import com.nuvio.tv.ui.theme.LocalThemePalette
 import com.nuvio.tv.ui.theme.NuvioColorScheme
 import com.nuvio.tv.ui.theme.ThemeColors
 import com.nuvio.tv.ui.theme.createFocusRingStyle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * The player's palette, whatever the Appearance colour: white for what's picked or lit (the progress line, the ticked
@@ -89,6 +107,188 @@ internal fun PlayerGlassTheme(content: @Composable () -> Unit) {
 
 /** The player's floating buttons (skip intro or outro, next episode) are pills. */
 internal val PlayerPillShape = RoundedCornerShape(percent = 50)
+
+/** Floating Liquid Glass modal card shape shared by Subtitles, Audio, Quality & Sources. */
+internal val PlayerLiquidGlassModalShape = RoundedCornerShape(24.dp)
+
+/**
+ * Floating Liquid Glass container for player menus (Audio, Subtitles, Quality, Sources):
+ * translucent frosted glass gradient so the video softly shows through, framed by a 1dp specular rim.
+ */
+internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassModalShape): Modifier = this
+    .clip(shape)
+    .background(
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF1A2535).copy(alpha = 0.58f),
+                Color(0xFF111824).copy(alpha = 0.68f),
+                Color(0xFF0C121C).copy(alpha = 0.74f)
+            )
+        )
+    )
+    .border(
+        width = 1.dp,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.30f),
+                Color.White.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.22f)
+            )
+        ),
+        shape = shape
+    )
+
+/** Formats live clock ("HH:mm") and optional "ends at HH:mm" when [remainingMs] > 0. */
+@Composable
+internal fun PlayerGlassClockRow(
+    remainingMs: Long,
+    modifier: Modifier = Modifier
+) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+    val formatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val nowText = remember(nowMs) { formatter.format(Date(nowMs)) }
+    val endsAtText = remember(nowMs, remainingMs) {
+        if (remainingMs > 60_000L) formatter.format(Date(nowMs + remainingMs)) else null
+    }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = nowText,
+            color = Color.White,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+        if (endsAtText != null) {
+            Text(
+                text = "|",
+                color = Color.White.copy(alpha = 0.32f),
+                fontSize = 12.sp,
+                maxLines = 1
+            )
+            Text(
+                text = "ends at $endsAtText",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Top Liquid Glass modal header with movie/episode title on the left and live clock + ends-at on the right. */
+@Composable
+internal fun PlayerGlassModalHeader(
+    title: String,
+    remainingMs: Long,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title.ifBlank { "Now Playing" },
+                color = Color.White.copy(alpha = 0.94f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 16.dp)
+            )
+            PlayerGlassClockRow(remainingMs = remainingMs)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.14f))
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+/** Bottom Liquid Glass modal footer with optional count on the left and frosted D-pad key legend pills on the right. */
+@Composable
+internal fun PlayerGlassFooter(
+    leftText: String?,
+    hints: List<Pair<String, String>>,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.14f))
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = leftText.orEmpty(),
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                hints.forEach { (keyLabel, actionLabel) ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.22f))
+                                .border(0.75.dp, Color.White.copy(alpha = 0.26f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = keyLabel,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            text = actionLabel,
+                            color = Color.White.copy(alpha = 0.84f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Liquid glass for the player's floating buttons, the same glass as Home's menu: clear over the video, with a bright

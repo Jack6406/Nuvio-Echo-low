@@ -77,6 +77,7 @@ private enum class LibraryTab { Classic, Bins, Cloud }
 private enum class ClassicMediaFilter { ALL, MOVIES, SERIES, WATCHED_HISTORY }
 
 private sealed interface LibraryOverlay {
+    data class MediaFilter(val anchor: Rect) : LibraryOverlay
     data class Sort(val anchor: Rect) : LibraryOverlay
     data class GenreFilter(val anchor: Rect) : LibraryOverlay
     data class YearFilter(val anchor: Rect) : LibraryOverlay
@@ -124,6 +125,7 @@ fun LibraryScreen(
     var selectedYear by rememberSaveable { mutableStateOf<String?>(null) }
     var overlay by remember { mutableStateOf<LibraryOverlay?>(null) }
     var rootOffset by remember { mutableStateOf(Offset.Zero) }
+    var mediaBounds by remember { mutableStateOf(Rect.Zero) }
     var sortBounds by remember { mutableStateOf(Rect.Zero) }
     var genreBounds by remember { mutableStateOf(Rect.Zero) }
     var yearBounds by remember { mutableStateOf(Rect.Zero) }
@@ -134,65 +136,37 @@ fun LibraryScreen(
     val classicGrid = rememberLazyGridState()
     val contentFocus = LocalContentFocusRequester.current
 
-    val sourcePoolForFilters = remember(classicFilter, state.allTitles, state.watchedHistoryTitles) {
-        if (classicFilter == ClassicMediaFilter.WATCHED_HISTORY) state.watchedHistoryTitles else state.allTitles
-    }
+    val yearRegex = remember { Regex("\\b(19\\d{2}|20\\d{2})\\b") }
 
-    val availableGenres = remember(sourcePoolForFilters) {
-        val fromItems = sourcePoolForFilters
-            .flatMap { it.entry.genres + it.preview.genres }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it.none(Char::isDigit) }
-        val standardGenres = listOf(
-            "Action", "Adventure", "Animation", "Biography", "Comedy", "Crime",
-            "Documentary", "Drama", "Family", "Fantasy", "History", "Horror",
-            "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Western"
-        )
-        (fromItems + standardGenres).distinctBy { it.lowercase() }.sorted()
-    }
-
-    val availableYears = remember(sourcePoolForFilters) {
-        val yearRegex = Regex("\\b(19\\d{2}|20\\d{2})\\b")
-        val exactYears = sourcePoolForFilters
-            .mapNotNull { title ->
-                yearRegex.find(title.entry.releaseInfo.orEmpty())?.value
-                    ?: yearRegex.find(title.preview.releaseInfo.orEmpty())?.value
-            }
-            .distinct()
-            .sortedDescending()
-        val recentYears = (2026 downTo 1980).map { it.toString() }
-        val decades = listOf("2020s", "2010s", "2000s", "1990s", "Classic (<1990)")
-        (decades + (exactYears + recentYears).distinct().sortedDescending()).distinct()
-    }
-
-    fun matchesGenreAndYear(title: BinTitle): Boolean {
-        val g = selectedGenre
+    fun titleMatchesGenre(title: BinTitle, g: String?): Boolean {
+        if (g == null) return true
         val itemGenres = (title.entry.genres + title.preview.genres).map { it.trim() }
-        if (g != null && itemGenres.none { it.equals(g, ignoreCase = true) || (g.equals("Sci-Fi", true) && it.equals("Science Fiction", true)) }) {
-            return false
+        return itemGenres.any {
+            it.equals(g, ignoreCase = true) ||
+                (g.equals("Sci-Fi", true) && it.equals("Science Fiction", true))
         }
-        val y = selectedYear
-        if (y != null) {
-            val rawYearText = "${title.entry.releaseInfo.orEmpty()} ${title.preview.releaseInfo.orEmpty()}"
-            val yearInt = Regex("\\b(19\\d{2}|20\\d{2})\\b")
-                .find(rawYearText)
-                ?.value
-                ?.toIntOrNull() ?: return false
-            val matchesY = when (y) {
-                "2020s" -> yearInt in 2020..2029
-                "2010s" -> yearInt in 2010..2019
-                "2000s" -> yearInt in 2000..2009
-                "1990s" -> yearInt in 1990..1999
-                "Classic (<1990)" -> yearInt < 1990
-                else -> yearInt.toString() == y
-            }
-            if (!matchesY) return false
-        }
-        return true
     }
 
-    val filteredClassicTitles = remember(state.allTitles, state.watchedHistoryTitles, classicFilter, selectedGenre, selectedYear) {
-        val mediaFiltered = when (classicFilter) {
+    fun extractTitleYear(title: BinTitle): Int? {
+        val rawYearText = "${title.entry.releaseInfo.orEmpty()} ${title.preview.releaseInfo.orEmpty()}"
+        return yearRegex.find(rawYearText)?.value?.toIntOrNull()
+    }
+
+    fun titleMatchesYear(title: BinTitle, y: String?): Boolean {
+        if (y == null) return true
+        val yearInt = extractTitleYear(title) ?: return false
+        return when (y) {
+            "2020s" -> yearInt in 2020..2029
+            "2010s" -> yearInt in 2010..2019
+            "2000s" -> yearInt in 2000..2009
+            "1990s" -> yearInt in 1990..1999
+            "Classic (<1990)" -> yearInt < 1990
+            else -> yearInt.toString() == y
+        }
+    }
+
+    val mediaFilteredTitles = remember(state.allTitles, state.watchedHistoryTitles, classicFilter) {
+        when (classicFilter) {
             ClassicMediaFilter.ALL -> state.allTitles
             ClassicMediaFilter.MOVIES -> state.allTitles.filter {
                 !it.entry.type.equals("series", true) && !it.entry.type.equals("tv", true)
@@ -202,7 +176,45 @@ fun LibraryScreen(
             }
             ClassicMediaFilter.WATCHED_HISTORY -> state.watchedHistoryTitles
         }
-        mediaFiltered.filter(::matchesGenreAndYear)
+    }
+
+    val allCount = state.allTitles.size
+    val moviesCount = remember(state.allTitles) {
+        state.allTitles.count { !it.entry.type.equals("series", true) && !it.entry.type.equals("tv", true) }
+    }
+    val seriesCount = remember(state.allTitles) {
+        state.allTitles.count { it.entry.type.equals("series", true) || it.entry.type.equals("tv", true) }
+    }
+
+    val genreOptionsWithCounts = remember(mediaFilteredTitles, selectedYear) {
+        val pool = mediaFilteredTitles.filter { titleMatchesYear(it, selectedYear) }
+        val rawGenres = pool
+            .flatMap { (it.entry.genres + it.preview.genres).map { g -> g.trim() }.distinctBy { g -> g.lowercase() } }
+            .filter { it.isNotEmpty() && it.none(Char::isDigit) }
+            .map { if (it.equals("Science Fiction", true)) "Sci-Fi" else it }
+            .distinctBy { it.lowercase() }
+            .sorted()
+        rawGenres.map { g -> g to pool.count { titleMatchesGenre(it, g) } }
+            .filter { it.second > 0 }
+    }
+
+    val yearOptionsWithCounts = remember(mediaFilteredTitles, selectedGenre) {
+        val pool = mediaFilteredTitles.filter { titleMatchesGenre(it, selectedGenre) }
+        val decades = listOf("2020s", "2010s", "2000s", "1990s", "Classic (<1990)")
+            .map { d -> d to pool.count { titleMatchesYear(it, d) } }
+            .filter { it.second > 0 }
+        val exactYearCounts = pool
+            .mapNotNull { extractTitleYear(it) }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.key }
+            .map { (yr, cnt) -> yr.toString() to cnt }
+        decades + exactYearCounts
+    }
+
+    val filteredClassicTitles = remember(mediaFilteredTitles, selectedGenre, selectedYear) {
+        mediaFilteredTitles.filter { titleMatchesGenre(it, selectedGenre) && titleMatchesYear(it, selectedYear) }
     }
 
     fun local(rect: Rect): Rect = rect.translate(-rootOffset)
@@ -215,7 +227,7 @@ fun LibraryScreen(
         if (!state.loaded || pendingFocus != null) return@LaunchedEffect
         pendingFocus = lastFocused
             ?: filteredClassicTitles.firstOrNull()?.let { "classic:${it.entry.key}" }
-            ?: "pill:filter_all"
+            ?: "pill:media_filter"
     }
 
     LaunchedEffect(pendingFocus, filteredClassicTitles) {
@@ -270,6 +282,8 @@ fun LibraryScreen(
                     onNavigateToDetail(picked.entry.id, picked.entry.type, picked.entry.addonBaseUrl)
                 }
             },
+            onMediaBounds = { mediaBounds = it },
+            onMedia = { overlay = LibraryOverlay.MediaFilter(local(mediaBounds)) },
             onSortBounds = { sortBounds = it },
             onSort = { overlay = LibraryOverlay.Sort(local(sortBounds)) },
             onGenreBounds = { genreBounds = it },
@@ -302,7 +316,7 @@ fun LibraryScreen(
                     onEnter = {
                         val key = pendingFocus ?: lastFocused
                             ?: filteredClassicTitles.firstOrNull()?.let { "classic:${it.entry.key}" }
-                            ?: "pill:filter_all"
+                            ?: "pill:media_filter"
                         runCatching { focus[key].requestFocus() }
                     }
                 }
@@ -335,6 +349,27 @@ fun LibraryScreen(
         }
 
         when (val current = overlay) {
+            is LibraryOverlay.MediaFilter -> {
+                val mediaOptions = listOf(
+                    Triple(ClassicMediaFilter.ALL, "All", allCount),
+                    Triple(ClassicMediaFilter.MOVIES, "Movies", moviesCount),
+                    Triple(ClassicMediaFilter.SERIES, "Series", seriesCount)
+                )
+                BinPillMenu(
+                    anchor = current.anchor,
+                    title = "Media Type",
+                    items = mediaOptions.map { (filterVal, name, count) ->
+                        BinMenuItem("$name ($count)", checked = classicFilter == filterVal) {
+                            classicFilter = filterVal
+                            libPrefs.edit().putString("classic_filter", filterVal.name).apply()
+                            dismissOverlay("pill:media_filter")
+                        }
+                    },
+                    initialIndex = mediaOptions.indexOfFirst { it.first == classicFilter }.coerceAtLeast(0),
+                    openedByHold = false,
+                    onDismiss = { dismissOverlay("pill:media_filter") }
+                )
+            }
             is LibraryOverlay.Sort -> BinPillMenu(
                 anchor = current.anchor,
                 title = null,
@@ -349,35 +384,37 @@ fun LibraryScreen(
                 onDismiss = { dismissOverlay("pill:sort") }
             )
             is LibraryOverlay.GenreFilter -> {
-                val genreOptions = listOf<String?>(null) + availableGenres
+                val baseCount = mediaFilteredTitles.count { titleMatchesYear(it, selectedYear) }
+                val genreEntries = listOf<Pair<String?, String>>(null to "All Genres ($baseCount)") +
+                    genreOptionsWithCounts.map { (g, cnt) -> g to "$g ($cnt)" }
                 BinPillMenu(
                     anchor = current.anchor,
                     title = "Filter by Genre",
-                    items = genreOptions.map { g ->
-                        val label = g ?: "All Genres"
+                    items = genreEntries.map { (g, label) ->
                         BinMenuItem(label, checked = g == selectedGenre) {
                             selectedGenre = g
                             dismissOverlay("pill:genre")
                         }
                     },
-                    initialIndex = genreOptions.indexOf(selectedGenre).coerceAtLeast(0),
+                    initialIndex = genreEntries.indexOfFirst { it.first == selectedGenre }.coerceAtLeast(0),
                     openedByHold = false,
                     onDismiss = { dismissOverlay("pill:genre") }
                 )
             }
             is LibraryOverlay.YearFilter -> {
-                val yearOptions = listOf<String?>(null) + availableYears
+                val baseCount = mediaFilteredTitles.count { titleMatchesGenre(it, selectedGenre) }
+                val yearEntries = listOf<Pair<String?, String>>(null to "All Years ($baseCount)") +
+                    yearOptionsWithCounts.map { (y, cnt) -> y to "$y ($cnt)" }
                 BinPillMenu(
                     anchor = current.anchor,
                     title = "Filter by Year",
-                    items = yearOptions.map { y ->
-                        val label = y ?: "All Years"
+                    items = yearEntries.map { (y, label) ->
                         BinMenuItem(label, checked = y == selectedYear) {
                             selectedYear = y
                             dismissOverlay("pill:year")
                         }
                     },
-                    initialIndex = yearOptions.indexOf(selectedYear).coerceAtLeast(0),
+                    initialIndex = yearEntries.indexOfFirst { it.first == selectedYear }.coerceAtLeast(0),
                     openedByHold = false,
                     onDismiss = { dismissOverlay("pill:year") }
                 )
@@ -398,7 +435,7 @@ fun LibraryScreen(
                         val at = titles.indexOfFirst { it.entry.key == current.title.entry.key }
                         val next = titles.getOrNull(at + 1) ?: titles.getOrNull(at - 1)
                         binsViewModel.removeTitle(current.bin, current.title)
-                        dismissOverlay(next?.let { "$prefix${it.entry.key}" } ?: "pill:filter_all")
+                        dismissOverlay(next?.let { "$prefix${it.entry.key}" } ?: "pill:media_filter")
                     }
                 ),
                 initialIndex = 0,
@@ -424,6 +461,8 @@ private fun LibraryHeader(
     sortLabel: String,
     focus: FocusKeys,
     onRandomMovie: () -> Unit,
+    onMediaBounds: (Rect) -> Unit,
+    onMedia: () -> Unit,
     onSortBounds: (Rect) -> Unit,
     onSort: () -> Unit,
     onGenreBounds: (Rect) -> Unit,
@@ -436,23 +475,16 @@ private fun LibraryHeader(
         Spacer(Modifier.height(14.dp))
         val endOfRow = Modifier.focusProperties { right = FocusRequester.Cancel }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BinsTextPill(
-                "All",
-                selected = classicFilter == ClassicMediaFilter.ALL,
-                requester = focus["pill:filter_all"],
-                onClick = { onClassicFilter(ClassicMediaFilter.ALL) }
-            )
-            BinsTextPill(
-                "Movies",
-                selected = classicFilter == ClassicMediaFilter.MOVIES,
-                requester = focus["pill:filter_movies"],
-                onClick = { onClassicFilter(ClassicMediaFilter.MOVIES) }
-            )
-            BinsTextPill(
-                "Series",
-                selected = classicFilter == ClassicMediaFilter.SERIES,
-                requester = focus["pill:filter_series"],
-                onClick = { onClassicFilter(ClassicMediaFilter.SERIES) }
+            val mediaPillLabel = when (classicFilter) {
+                ClassicMediaFilter.MOVIES -> "Movies"
+                ClassicMediaFilter.SERIES -> "Series"
+                ClassicMediaFilter.ALL, ClassicMediaFilter.WATCHED_HISTORY -> "All"
+            }
+            BinsSortPill(
+                label = mediaPillLabel,
+                requester = focus["pill:media_filter"],
+                onClick = onMedia,
+                onBounds = onMediaBounds
             )
             BinsTextPill(
                 "Watched History",

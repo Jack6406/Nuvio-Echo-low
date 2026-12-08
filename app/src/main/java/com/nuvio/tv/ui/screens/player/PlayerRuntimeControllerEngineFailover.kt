@@ -12,6 +12,8 @@ internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError
     detailedError: String,
     allowEngineFailover: Boolean
 ): Boolean {
+    // MPV native engine is stripped; never failover away from ExoPlayer.
+    return false
     if (!allowEngineFailover) return false
     if (!autoSwitchInternalPlayerOnErrorEnabled) return false
     if (startupEngineFailoverTriggered) return false
@@ -127,6 +129,8 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(
 }
 
 internal fun PlayerRuntimeController.switchInternalPlayerEngineManually() {
+    // MPV native engine is stripped; keep playback on ExoPlayer.
+    return
     if (currentStreamUrl.isBlank()) return
 
     val targetEngine = when (currentInternalPlayerEngine) {

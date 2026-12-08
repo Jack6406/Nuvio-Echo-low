@@ -114,6 +114,8 @@ internal fun SubtitleSelectionOverlay(
     onDisableSubtitles: () -> Unit,
     onEvent: (PlayerEvent) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "",
+    remainingMs: Long = 0L,
     modifier: Modifier = Modifier
 ) {
     val noneLabel = stringResource(R.string.subtitle_none)
@@ -481,24 +483,32 @@ internal fun SubtitleSelectionOverlay(
         Column(
             verticalArrangement = Arrangement.Bottom,
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .background(
-                    color = Color(0xCC0C0F14),
-                    shape = RoundedCornerShape(16.dp)
-                )
-                .border(
-                    width = 0.8.dp,
-                    color = Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(16.dp)
-                )
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .align(Alignment.Center)
+                .playerLiquidGlassModal()
+                .padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
-            Text(
-                text = stringResource(R.string.subtitle_dialog_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            PlayerGlassModalHeader(title = title, remainingMs = remainingMs)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.subtitle_dialog_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White
+                )
+                val totalTracks = internalTracks.size + addonSubtitles.size
+                if (totalTracks > 0) {
+                    Text(
+                        text = "Tracks $totalTracks",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.78f)
+                    )
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SubtitleLanguageRail(
@@ -627,6 +637,15 @@ internal fun SubtitleSelectionOverlay(
                     )
                 }
             }
+            val langCount = languageItems.size
+            val activeLangPos = if (langCount > 0) {
+                val idx = languageItems.indexOfFirst { it.key == selectedLanguageKey }.coerceAtLeast(0)
+                "${idx + 1} of $langCount"
+            } else null
+            PlayerGlassFooter(
+                leftText = activeLangPos,
+                hints = listOf("OK" to "Use", "→" to "Style", "Back" to "Close")
+            )
         }
     }
 }

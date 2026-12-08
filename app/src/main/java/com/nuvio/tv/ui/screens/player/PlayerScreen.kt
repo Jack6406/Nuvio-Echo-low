@@ -1323,12 +1323,25 @@ private fun PlayerScreenContent(
             }.joinToString(" ").takeIf { it.isNotBlank() }
             listOfNotNull(hdrTag, audioTag).joinToString("  •  ")
         }
+        // Free poster/backdrop RAM from Coil cache when entering Player (1 GB Fire TV Stick optimization)
+        LaunchedEffect(Unit) {
+            runCatching { coil3.SingletonImageLoader.get(context).memoryCache?.clear() }
+        }
+        var toastShownForStream by remember(uiState.currentStreamUrl) { mutableStateOf(false) }
         var showStartFormatToast by remember(uiState.currentStreamUrl) { mutableStateOf(false) }
         LaunchedEffect(uiState.currentStreamUrl, uiState.isPlaying) {
-            if (!uiState.currentStreamUrl.isNullOrBlank() && uiState.isPlaying && !showStartFormatToast) {
+            if (!uiState.currentStreamUrl.isNullOrBlank() && uiState.isPlaying && !toastShownForStream) {
+                toastShownForStream = true
                 showStartFormatToast = true
-                kotlinx.coroutines.delay(3_500L)
-                showStartFormatToast = false
+            }
+        }
+        LaunchedEffect(showStartFormatToast, uiState.currentStreamUrl) {
+            if (showStartFormatToast) {
+                try {
+                    kotlinx.coroutines.delay(3_000L)
+                } finally {
+                    showStartFormatToast = false
+                }
             }
         }
         AnimatedVisibility(
@@ -1909,6 +1922,7 @@ private fun PlayerScreenContent(
                 StreamSourcesSidePanel(
                     uiState = uiState,
                     durationMs = if (sourcesTimeline.isLive) 0L else sourcesTimeline.duration,
+                    remainingMs = if (sourcesTimeline.isLive) 0L else (sourcesTimeline.duration - sourcesTimeline.currentPosition).coerceAtLeast(0L),
                     streamsFocusRequester = sourceStreamsFocusRequester,
                     onClose = {
                         if (uiState.currentStreamUrl.isNullOrBlank()) {
@@ -2028,7 +2042,9 @@ private fun PlayerScreenContent(
             onLanguageSourcesRequested = { viewModel.onEvent(PlayerEvent.OnAudioMenuSourcesRequested(it)) },
             sectionTabs = audioQualityTabs.let { tabs ->
                 { tabs(AudioQualitySection.AUDIO) }
-            }
+            },
+            title = uiState.title,
+            remainingMs = (pauseTimeline.duration - pauseTimeline.currentPosition).coerceAtLeast(0L)
         )
 
         // Quality menu (Beta speed-ups)
@@ -2046,7 +2062,9 @@ private fun PlayerScreenContent(
             languageNotes = uiState.qualityLanguageNotes,
             autoShown = uiState.autoQualityEnabled,
             autoActive = uiState.autoQualityActive,
-            onAutoSelected = { viewModel.onEvent(PlayerEvent.OnAutoQualitySelected) }
+            onAutoSelected = { viewModel.onEvent(PlayerEvent.OnAutoQualitySelected) },
+            title = uiState.title,
+            remainingMs = (pauseTimeline.duration - pauseTimeline.currentPosition).coerceAtLeast(0L)
         )
 
         SubtitleSelectionOverlay(
@@ -2066,6 +2084,8 @@ private fun PlayerScreenContent(
             onDisableSubtitles = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
             onEvent = { viewModel.onEvent(it) },
             onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
+            title = uiState.title,
+            remainingMs = (pauseTimeline.duration - pauseTimeline.currentPosition).coerceAtLeast(0L),
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(2.6f)

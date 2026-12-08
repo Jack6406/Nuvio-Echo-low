@@ -85,7 +85,9 @@ internal fun AudioSelectionOverlay(
     onLanguageSelected: (AudioMenuOption) -> Unit = {},
     onLanguageSourcesRequested: (AudioMenuOption) -> Unit = {},
     /** New look: the Audio | Quality tabs of the merged panel, in place of the title. */
-    sectionTabs: (@Composable () -> Unit)? = null
+    sectionTabs: (@Composable () -> Unit)? = null,
+    title: String = "",
+    remainingMs: Long = 0L
 ) {
     val tracksFocusRequester = remember { FocusRequester() }
     val delayMinusFocusRequester = remember { FocusRequester() }
@@ -180,23 +182,41 @@ internal fun AudioSelectionOverlay(
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 28.dp, bottom = 64.dp)
+        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 32.dp)
     ) {
         Column(
             modifier = Modifier
-                .width(724.dp)
-                .align(Alignment.BottomStart)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.Bottom
+                .width(760.dp)
+                .align(Alignment.Center)
+                .playerLiquidGlassModal()
+                .padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
-            if (sectionTabs != null) {
-                Box(modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)) { sectionTabs() }
-            } else Text(
-                text = stringResource(R.string.audio_dialog_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-                modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)
-            )
+            PlayerGlassModalHeader(title = title, remainingMs = remainingMs)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = NuvioTheme.spacing.sm),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (sectionTabs != null) {
+                    Box { sectionTabs() }
+                } else {
+                    Text(
+                        text = stringResource(R.string.audio_dialog_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White
+                    )
+                }
+                val trackCount = languageOptions?.size ?: tracks.size
+                if (trackCount > 0) {
+                    Text(
+                        text = if (trackCount == 1) "1 track" else "$trackCount tracks",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.72f)
+                    )
+                }
+            }
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
@@ -263,6 +283,19 @@ internal fun AudioSelectionOverlay(
                     )
                 }
             }
+            val totalCount = languageOptions?.size ?: tracks.size
+            val activePos = if (totalCount > 0) {
+                val idx = if (languageOptions != null) {
+                    languageOptions.indexOfFirst { it.key == languageFocusKey }.coerceAtLeast(0)
+                } else {
+                    tracks.indexOfFirst { it.index == selectedIndex }.coerceAtLeast(0)
+                }
+                "${idx + 1} of $totalCount"
+            } else null
+            PlayerGlassFooter(
+                leftText = activePos,
+                hints = listOf("OK" to "Use this track", "Back" to "Close")
+            )
         }
     }
 }

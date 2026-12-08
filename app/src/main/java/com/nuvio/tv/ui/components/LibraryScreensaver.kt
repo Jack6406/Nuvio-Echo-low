@@ -178,6 +178,16 @@ class LibraryScreensaverViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Fires concurrent rating lookups for a batch of screensaver movies so MdbListRatingsLoader
+     * coalesces them into a single MDBList POST batch request instead of 1 call per slide.
+     */
+    fun prefetchLetterboxdRatings(entries: List<LibraryEntry>) {
+        entries.take(20).forEach { entry ->
+            ensureLetterboxdRating(entry)
+        }
+    }
+
     fun ensureDescription(entry: LibraryEntry) {
         if (!entry.description.isNullOrBlank()) return
         if (_descriptions.value.containsKey(entry.id)) return
@@ -256,6 +266,12 @@ fun LibraryScreensaverOverlay(
         if (isActive && libraryMovies.isNotEmpty()) libraryMovies.shuffled() else emptyList()
     }
     var currentIndex by remember(isActive) { mutableIntStateOf(0) }
+
+    LaunchedEffect(isActive, shuffled) {
+        if (isActive && shuffled.isNotEmpty()) {
+            viewModel.prefetchLetterboxdRatings(shuffled)
+        }
+    }
 
     LaunchedEffect(isActive, shuffled.size) {
         if (!isActive || shuffled.size <= 1) return@LaunchedEffect

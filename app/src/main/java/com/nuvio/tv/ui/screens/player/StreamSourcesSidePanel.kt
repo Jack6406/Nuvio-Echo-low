@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 internal fun StreamSourcesSidePanel(
     uiState: PlayerUiState,
     durationMs: Long = 0L,
+    remainingMs: Long = 0L,
     streamsFocusRequester: FocusRequester,
     onClose: () -> Unit,
     onReload: () -> Unit,
@@ -211,26 +212,26 @@ internal fun StreamSourcesSidePanel(
         streamListState.scrollToItem(0)
     }
 
-    val panelShape = RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg)
     Box(
         modifier = modifier
             // Holding OK on an audio or quality option opens this panel; that same press must not pick the
             // first source, which can be a donation link.
             .ignoreHeldSelect()
+            .padding(vertical = 20.dp, horizontal = 20.dp)
             .fillMaxHeight()
-            .width(540.dp)
-            .clip(panelShape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF141B29).copy(alpha = 0.54f),
-                        Color(0xFF0B101A).copy(alpha = 0.62f)
-                    )
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.16f), panelShape)
+            .width(560.dp)
+            .playerLiquidGlassModal()
     ) {
-        Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
+        Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlayerGlassClockRow(remainingMs = remainingMs)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,7 +240,7 @@ internal fun StreamSourcesSidePanel(
                 Text(
                     text = stringResource(R.string.sources_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = NuvioTheme.colors.TextPrimary
+                    color = Color.White
                 )
 
                 DialogButton(
