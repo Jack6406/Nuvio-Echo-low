@@ -182,14 +182,14 @@ internal fun AudioSelectionOverlay(
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 32.dp)
+        contentPadding = PaddingValues(top = 20.dp, end = 24.dp, start = 24.dp, bottom = 20.dp)
     ) {
         Column(
             modifier = Modifier
-                .width(760.dp)
-                .align(Alignment.Center)
+                .width(440.dp)
+                .align(Alignment.TopEnd)
                 .playerLiquidGlassModal()
-                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             PlayerGlassModalHeader(title = title, remainingMs = remainingMs)
             Row(
@@ -204,7 +204,7 @@ internal fun AudioSelectionOverlay(
                 } else {
                     Text(
                         text = stringResource(R.string.audio_dialog_title),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
                 }
@@ -223,7 +223,7 @@ internal fun AudioSelectionOverlay(
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)
             ) {
-                Column(modifier = Modifier.width(444.dp)) {
+                Column(modifier = Modifier.width(232.dp)) {
                     if (languageOptions != null) {
                         AudioLanguageList(
                             options = languageOptions,
@@ -257,7 +257,7 @@ internal fun AudioSelectionOverlay(
                         onTrackSelected = onTrackSelected
                     )
                 }
-                Column(modifier = Modifier.width(268.dp)) {
+                Column(modifier = Modifier.width(166.dp)) {
                     AudioControlsContent(
                         audioDelayMs = audioDelayMs,
                         audioAmplificationDb = audioAmplificationDb,

@@ -109,20 +109,21 @@ internal fun PlayerGlassTheme(content: @Composable () -> Unit) {
 internal val PlayerPillShape = RoundedCornerShape(percent = 50)
 
 /** Floating Liquid Glass modal card shape shared by Subtitles, Audio, Quality & Sources. */
-internal val PlayerLiquidGlassModalShape = RoundedCornerShape(24.dp)
+internal val PlayerLiquidGlassModalShape = RoundedCornerShape(18.dp)
 
 /**
- * Floating Liquid Glass container for player menus (Audio, Subtitles, Quality, Sources):
- * translucent frosted glass gradient so the video softly shows through, framed by a 1dp specular rim.
+ * Floating clear neutral frosted-glass container for player menus (Audio, Subtitles, Quality, Sources):
+ * zero color/blue tint — pure neutral translucency so the live video shines through cleanly,
+ * framed by a crisp 1dp specular white rim.
  */
 internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassModalShape): Modifier = this
     .clip(shape)
     .background(
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF1A2535).copy(alpha = 0.58f),
-                Color(0xFF111824).copy(alpha = 0.68f),
-                Color(0xFF0C121C).copy(alpha = 0.74f)
+                Color(0xFF1C1C1E).copy(alpha = 0.42f),
+                Color(0xFF121214).copy(alpha = 0.48f),
+                Color(0xFF0C0C0E).copy(alpha = 0.54f)
             )
         )
     )
@@ -130,9 +131,9 @@ internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassMod
         width = 1.dp,
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.30f),
-                Color.White.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.22f)
+                Color.White.copy(alpha = 0.32f),
+                Color.White.copy(alpha = 0.15f),
+                Color.White.copy(alpha = 0.24f)
             )
         ),
         shape = shape
@@ -165,7 +166,7 @@ internal fun PlayerGlassClockRow(
         Text(
             text = nowText,
             color = Color.White,
-            fontSize = 13.5.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -179,7 +180,7 @@ internal fun PlayerGlassClockRow(
             Text(
                 text = "ends at $endsAtText",
                 color = Color.White.copy(alpha = 0.78f),
-                fontSize = 12.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
             )
@@ -198,14 +199,14 @@ internal fun PlayerGlassModalHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 10.dp),
+                .padding(bottom = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = title.ifBlank { "Now Playing" },
                 color = Color.White.copy(alpha = 0.94f),
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -219,7 +220,7 @@ internal fun PlayerGlassModalHeader(
                 .height(1.dp)
                 .background(Color.White.copy(alpha = 0.14f))
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
@@ -231,7 +232,7 @@ internal fun PlayerGlassFooter(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -241,14 +242,14 @@ internal fun PlayerGlassFooter(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp),
+                .padding(top = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = leftText.orEmpty(),
                 color = Color.White.copy(alpha = 0.75f),
-                fontSize = 12.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
             )
@@ -271,7 +272,7 @@ internal fun PlayerGlassFooter(
                             Text(
                                 text = keyLabel,
                                 color = Color.White,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
@@ -279,7 +280,7 @@ internal fun PlayerGlassFooter(
                         Text(
                             text = actionLabel,
                             color = Color.White.copy(alpha = 0.84f),
-                            fontSize = 11.5.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1
                         )

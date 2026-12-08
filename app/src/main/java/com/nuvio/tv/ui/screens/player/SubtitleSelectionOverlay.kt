@@ -483,9 +483,9 @@ internal fun SubtitleSelectionOverlay(
         Column(
             verticalArrangement = Arrangement.Bottom,
             modifier = Modifier
-                .align(Alignment.Center)
+                .align(Alignment.TopEnd)
                 .playerLiquidGlassModal()
-                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             PlayerGlassModalHeader(title = title, remainingMs = remainingMs)
             Row(
@@ -497,7 +497,7 @@ internal fun SubtitleSelectionOverlay(
             ) {
                 Text(
                     text = stringResource(R.string.subtitle_dialog_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = Color.White
                 )
                 val totalTracks = internalTracks.size + addonSubtitles.size

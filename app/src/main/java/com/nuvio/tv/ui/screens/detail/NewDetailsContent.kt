@@ -1048,77 +1048,52 @@ private fun NdHero(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // 1. Dynamic-colored Play / Resume pill (with slim resume progress bar directly below)
+                    // 1. Dynamic-colored Play / Resume pill
                     val hasInlineDesc = !meta.description.isNullOrBlank()
-                    val resumeFraction = if (state.nextToWatch?.isResume == true) {
-                        state.nextToWatch.watchProgress?.progressPercentage?.coerceIn(0f, 1f) ?: 0f
-                    } else 0f
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier
+                            .graphicsLayer { scaleX = playScale; scaleY = playScale }
+                            .focusProperties {
+                                if (hasInlineDesc) down = synopsisFocus
+                            }
+                            .onGloballyPositioned { onPlayBounds(it.boundsInRoot()) }
+                            .height(40.dp)
+                            .clip(NdPill)
+                            .background(if (playBtnFocused) heroAccent else heroAccent.copy(alpha = 0.88f))
+                            .border(
+                                width = if (playBtnFocused) 1.5.dp else 0.5.dp,
+                                color = if (playBtnFocused) Color.White else Color.White.copy(alpha = 0.25f),
+                                shape = NdPill
+                            )
+                            .ndClickable(
+                                focusRequester = playFocus,
+                                onFocusChanged = { f ->
+                                    playBtnFocused = f
+                                    onPlayFocusChanged(f)
+                                    if (f) onPlayFocused()
+                                },
+                                onLongClick = onPlayHold,
+                                onClick = onPlay
+                            )
+                            .padding(horizontal = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .graphicsLayer { scaleX = playScale; scaleY = playScale }
-                                .focusProperties {
-                                    if (hasInlineDesc) down = synopsisFocus
-                                }
-                                .onGloballyPositioned { onPlayBounds(it.boundsInRoot()) }
-                                .height(40.dp)
-                                .clip(NdPill)
-                                .background(if (playBtnFocused) heroAccent else heroAccent.copy(alpha = 0.88f))
-                                .border(
-                                    width = if (playBtnFocused) 1.5.dp else 0.5.dp,
-                                    color = if (playBtnFocused) Color.White else Color.White.copy(alpha = 0.25f),
-                                    shape = NdPill
-                                )
-                                .ndClickable(
-                                    focusRequester = playFocus,
-                                    onFocusChanged = { f ->
-                                        playBtnFocused = f
-                                        onPlayFocusChanged(f)
-                                        if (f) onPlayFocused()
-                                    },
-                                    onLongClick = onPlayHold,
-                                    onClick = onPlay
-                                )
-                                .padding(horizontal = 22.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(playIcon, null, tint = heroAccentContent, modifier = Modifier.size(18.dp))
+                        Icon(playIcon, null, tint = heroAccentContent, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = playLabel,
+                            color = heroAccentContent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        if (!playAside.isNullOrBlank()) {
                             Text(
-                                text = playLabel,
-                                color = heroAccentContent,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = "· $playAside",
+                                color = heroAccentContent.copy(alpha = 0.80f),
+                                fontSize = 12.sp,
                                 maxLines = 1
                             )
-                            if (!playAside.isNullOrBlank()) {
-                                Text(
-                                    text = "· $playAside",
-                                    color = heroAccentContent.copy(alpha = 0.80f),
-                                    fontSize = 12.sp,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        if (resumeFraction > 0.005f) {
-                            Box(
-                                modifier = Modifier
-                                    .width(126.dp)
-                                    .height(3.5.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.24f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(resumeFraction)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(heroAccent)
-                                )
-                            }
                         }
                     }
 
@@ -1173,6 +1148,48 @@ private fun NdHero(
                             contentDescription = "Options",
                             tint = if (optFocused || optionsOpen) heroAccentContent else Color.White,
                             modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Stretched resume progress bar with remaining time directly below the action row
+                val resumeProgress = state.nextToWatch?.takeIf { it.isResume }?.watchProgress
+                val resumeFraction = resumeProgress?.progressPercentage?.coerceIn(0f, 1f) ?: 0f
+                if (resumeProgress != null && resumeFraction > 0.005f) {
+                    val remMins = (resumeProgress.remainingTime / 60_000L).coerceAtLeast(1L)
+                    val remLabel = if (remMins >= 60L) {
+                        val h = remMins / 60L
+                        val m = remMins % 60L
+                        if (m > 0L) "${h}h ${m}m left" else "${h}h left"
+                    } else {
+                        "${remMins}m left"
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(0.76f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.24f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(resumeFraction)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(heroAccent)
+                            )
+                        }
+                        Text(
+                            text = remLabel,
+                            color = Color.White.copy(alpha = 0.86f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
                         )
                     }
                 }

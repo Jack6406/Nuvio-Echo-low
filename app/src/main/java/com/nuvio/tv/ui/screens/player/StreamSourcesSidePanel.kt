@@ -217,12 +217,12 @@ internal fun StreamSourcesSidePanel(
             // Holding OK on an audio or quality option opens this panel; that same press must not pick the
             // first source, which can be a donation link.
             .ignoreHeldSelect()
-            .padding(vertical = 20.dp, horizontal = 20.dp)
+            .padding(vertical = 16.dp, horizontal = 18.dp)
             .fillMaxHeight()
-            .width(560.dp)
+            .width(390.dp)
             .playerLiquidGlassModal()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -110,14 +110,14 @@ internal fun QualitySelectionOverlay(
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 32.dp)
+        contentPadding = PaddingValues(top = 20.dp, end = 24.dp, start = 24.dp, bottom = 20.dp)
     ) {
         Column(
             modifier = Modifier
-                .width(540.dp)
-                .align(Alignment.Center)
+                .width(340.dp)
+                .align(Alignment.TopEnd)
                 .playerLiquidGlassModal()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
         ) {
             PlayerGlassModalHeader(title = title, remainingMs = remainingMs)
@@ -128,7 +128,7 @@ internal fun QualitySelectionOverlay(
             ) {
                 if (sectionTabs != null) sectionTabs() else Text(
                     text = stringResource(R.string.quality_menu_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = Color.White
                 )
                 val optCount = options.size + if (autoShown) 1 else 0
