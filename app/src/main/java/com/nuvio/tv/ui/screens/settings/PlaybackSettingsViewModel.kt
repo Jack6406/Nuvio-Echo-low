@@ -262,6 +262,10 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setUseForcedSubtitles(enabled)
     }
 
+    suspend fun setPreferAddonSubtitlesFirst(enabled: Boolean) {
+        playerSettingsDataStore.setPreferAddonSubtitlesFirst(enabled)
+    }
+
     suspend fun setSubtitleShowOnlyPreferredLanguages(enabled: Boolean) {
         playerSettingsDataStore.setSubtitleShowOnlyPreferredLanguages(enabled)
     }

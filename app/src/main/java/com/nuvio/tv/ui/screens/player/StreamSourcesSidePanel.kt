@@ -463,13 +463,13 @@ internal fun StreamSourcesSidePanel(
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->
-                            val dynamicAccent = rememberDynamicArtworkAccent(uiState.backdrop)
                             StreamItem(
                                 stream = stream,
                                 runtimeMinutes = runtimeMinutes,
-                                dynamicAccent = dynamicAccent,
+                                dynamicAccent = null,
                                 focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
                                 isCurrentStream = index == currentStreamIndex,
+                                isBestMatch = index == 0,
                                 showFileSizeBadges = uiState.showFileSizeBadges,
                                 showAddonLogo = uiState.showAddonLogo,
                                 badgePlacement = uiState.streamBadgePlacement,

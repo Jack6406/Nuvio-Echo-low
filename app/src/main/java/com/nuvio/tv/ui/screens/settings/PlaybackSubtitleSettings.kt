@@ -80,6 +80,13 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled
     )
     SettingsToggleRow(
+        title = "Addon subtitles first",
+        subtitle = "Prefer external addon subtitles over embedded tracks when both match your language",
+        checked = style.preferAddonSubtitlesFirst,
+        onToggle = { onUpdate { setPreferAddonSubtitlesFirst(!style.preferAddonSubtitlesFirst) } },
+        enabled = enabled
+    )
+    SettingsToggleRow(
         title = stringResource(R.string.sub_show_only_preferred_languages),
         subtitle = stringResource(R.string.sub_show_only_preferred_languages_desc),
         checked = style.showOnlyPreferredLanguages,

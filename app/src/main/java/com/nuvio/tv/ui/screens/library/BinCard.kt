@@ -129,12 +129,15 @@ internal fun BinCard(
     }
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val lifted = focused || picked
+    val scaleTarget = when {
+        picked -> 1.05f
+        focused -> 1.03f
+        else -> 1f
+    }
     val scale by animateFloatAsState(
-        when {
-            picked -> 1.05f
-            focused -> 1.03f
-            else -> 1f
-        }, tween(200), label = "binScale"
+        scaleTarget,
+        tween(if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) 70 else 160),
+        label = "binScale"
     )
     // Newest first in the fan and the mesh, whatever order the bin's own page uses.
     val titles = remember(bin.entries) { BinsReducer.sortedEntries(bin.entries, BinSort.ADDED_NEWEST) }
@@ -242,7 +245,11 @@ internal fun BinCard(
 @Composable
 private fun BinFan(posters: List<String>, fallbacks: List<String?>, focused: Boolean, modifier: Modifier) {
     val context = LocalContext.current
-    val spread by animateFloatAsState(if (focused) 1f else 0f, tween(320, easing = FastOutSlowInEasing), label = "binFan")
+    val spread = if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) {
+        if (focused) 1f else 0f
+    } else {
+        animateFloatAsState(if (focused) 1f else 0f, tween(220, easing = FastOutSlowInEasing), label = "binFan").value
+    }
     Box(modifier.size(width = 116.dp, height = 108.dp)) {
         for (k in 0 until 3) {
             val url = posters.getOrNull(k)
@@ -326,7 +333,11 @@ private fun BoxScope.BinMesh(posters: List<String>, seed: Int, bright: Boolean) 
             delay(MESH_STEP_MS - MESH_FADE_MS)
         }
     }
-    val brightness by animateFloatAsState(if (bright) 0.82f else 0.62f, tween(240), label = "binMeshBright")
+    val brightness = if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) {
+        if (bright) 0.82f else 0.62f
+    } else {
+        animateFloatAsState(if (bright) 0.82f else 0.62f, tween(180), label = "binMeshBright").value
+    }
     val filter = remember(brightness) { ColorFilter.colorMatrix(meshMatrix(saturation = if (brightness > 0.7f) 1.6f else 1.5f, scale = brightness)) }
     Canvas(Modifier.matchParentSize()) {
         val w = size.width.toInt().coerceAtLeast(1)

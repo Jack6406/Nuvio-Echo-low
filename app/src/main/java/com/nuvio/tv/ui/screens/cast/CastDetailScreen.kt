@@ -317,7 +317,38 @@ private fun CastDetailContent(
                     val watchedCount = remember(filteredCredits, isItemWatched) {
                         filteredCredits.count { isItemWatched(it) }
                     }
-                    Column {
+                    val knownFromCredits = remember(allCredits, isItemWatched) {
+                        allCredits.filter { isItemWatched(it) }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (knownFromCredits.isNotEmpty()) {
+                            SectionHeader(
+                                title = "You know them from",
+                                count = knownFromCredits.size,
+                                watchedCount = knownFromCredits.size,
+                                filterOptions = emptyList(),
+                                selectedFilter = 0,
+                                onSelectFilter = {}
+                            )
+                            val knownFromFocusRequester = remember { FocusRequester() }
+                            FilmographyRow(
+                                credits = knownFromCredits,
+                                posterCardStyle = filmographyPosterStyle,
+                                firstItemFocusRequester = knownFromFocusRequester,
+                                restoreItemId = null,
+                                restoreFocusToken = 0,
+                                onRestoreFocusHandled = {},
+                                onItemClick = { item ->
+                                    pendingRestoreItemId = item.id
+                                    onNavigateToDetail(item.id, item.apiType, null)
+                                },
+                                onItemLongPress = { item ->
+                                    posterOptions.show(item, null)
+                                },
+                                isItemWatched = isItemWatched,
+                                watchedDates = watchedDates
+                            )
+                        }
                         SectionHeader(
                             title = stringResource(R.string.cast_detail_filmography),
                             count = filteredCredits.size,

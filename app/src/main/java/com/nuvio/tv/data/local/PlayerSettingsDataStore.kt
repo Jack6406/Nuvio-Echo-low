@@ -142,6 +142,7 @@ data class SubtitleStyleSettings(
     val isPreferredLanguageSystemDefault: Boolean = true,
     val secondaryPreferredLanguage: String? = null,
     val useForcedSubtitles: Boolean = true,
+    val preferAddonSubtitlesFirst: Boolean = false,
     val showOnlyPreferredLanguages: Boolean = false,
     val stripSdh: Boolean = true,
     val size: Int = 120, // Percentage (50-200)
@@ -601,6 +602,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val subtitlePreferredLanguageKey = stringPreferencesKey("subtitle_preferred_language")
     private val subtitleSecondaryLanguageKey = stringPreferencesKey("subtitle_secondary_language")
     private val subtitleUseForcedSubtitlesKey = booleanPreferencesKey("subtitle_use_forced_subtitles")
+    private val subtitlePreferAddonFirstKey = booleanPreferencesKey("subtitle_prefer_addon_first")
     private val subtitleShowOnlyPreferredLanguagesKey = booleanPreferencesKey("subtitle_show_only_preferred_languages")
     private val subtitleStripSdhKey = booleanPreferencesKey("subtitle_strip_sdh")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
@@ -1042,6 +1044,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         useForcedSubtitles = (prefs[subtitleUseForcedSubtitlesKey] ?: false) ||
                             prefs[subtitlePreferredLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED ||
                             prefs[subtitleSecondaryLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED,
+                        preferAddonSubtitlesFirst = prefs[subtitlePreferAddonFirstKey] ?: false,
                         showOnlyPreferredLanguages = prefs[subtitleShowOnlyPreferredLanguagesKey] ?: false,
                         stripSdh = prefs[subtitleStripSdhKey] ?: false,
                         size = prefs[subtitleSizeKey] ?: 100,
@@ -1612,6 +1615,12 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setUseForcedSubtitles(enabled: Boolean) {
         store().edit { prefs ->
             prefs[subtitleUseForcedSubtitlesKey] = enabled
+        }
+    }
+
+    suspend fun setPreferAddonSubtitlesFirst(enabled: Boolean) {
+        store().edit { prefs ->
+            prefs[subtitlePreferAddonFirstKey] = enabled
         }
     }
 

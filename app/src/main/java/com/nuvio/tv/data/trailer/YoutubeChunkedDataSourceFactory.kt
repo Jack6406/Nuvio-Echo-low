@@ -7,13 +7,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
+import java.io.IOException
 
 /**
  * A DataSource.Factory that wraps DefaultHttpDataSource and appends YouTube's
- * `&range=start-end` query parameter on each request. YouTube throttles (and
- * kills) connections that try to download full adaptive streams in one shot,
- * but honours chunked range-param requests at full speed.
+ * `&range=start-end` query parameter on each request in 2 MB chunks. YouTube throttles
+ * or drops large adaptive reads; smaller chunks avoid mid-trailer cutoffs, and short
+ * reads advance cleanly instead of falsely signaling EOF.
  *
  * Only activates for googlevideo.com URLs; all other URLs pass through untouched.
  */
@@ -24,12 +26,15 @@ class YoutubeChunkedDataSourceFactory(
 
     companion object {
         private const val TAG = "YTChunkedDS"
-        /** 10 MB chunks – large enough to avoid too many requests, small enough to dodge throttle. */
-        private const val CHUNK_SIZE = 10L * 1024 * 1024
+        /** 2 MB chunks — avoids YouTube adaptive throttle & mid-stream resets. */
+        private const val CHUNK_SIZE = 2L * 1024 * 1024
+        private const val YOUTUBE_USER_AGENT =
+            "com.google.android.youtube/20.10.35 (Linux; U; Android 12) gzip"
     }
 
     override fun createDataSource(): DataSource {
         val upstream = DefaultHttpDataSource.Factory()
+            .setUserAgent(YOUTUBE_USER_AGENT)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(15_000)
             .setAllowCrossProtocolRedirects(true)
@@ -79,15 +84,14 @@ class YoutubeChunkedDataSourceFactory(
             }
             currentChunkEnd = end
 
-            // Append &range=start-end to the URL (YouTube's own range param, not HTTP Range header)
             val rangedUri = spec.uri.buildUpon()
                 .appendQueryParameter("range", "$currentChunkStart-$currentChunkEnd")
                 .build()
 
             val chunkedSpec = spec.buildUpon()
                 .setUri(rangedUri)
-                .setPosition(0)           // position within this chunk's response
-                .setLength(C.LENGTH_UNSET.toLong()) // let the server decide
+                .setPosition(0)
+                .setLength(C.LENGTH_UNSET.toLong())
                 .build()
 
             bytesReadInChunk = 0
@@ -102,19 +106,19 @@ class YoutubeChunkedDataSourceFactory(
 
             val bytesRead = upstream.read(buffer, offset, length)
             if (bytesRead == C.RESULT_END_OF_INPUT) {
-                // Current chunk exhausted — open the next one
                 val chunkBytesReceived = bytesReadInChunk
                 upstream.close()
 
-                // If this chunk returned fewer bytes than requested, the stream is done
-                if (chunkBytesReceived < (currentChunkEnd - currentChunkStart + 1)) {
+                // Only a 0-byte chunk indicates true end-of-stream; short chunks happen
+                // when YouTube closes a connection early and should continue from the new offset.
+                if (chunkBytesReceived <= 0L) {
                     return C.RESULT_END_OF_INPUT
                 }
 
                 currentChunkStart += chunkBytesReceived
                 if (totalContentLength != C.LENGTH_UNSET.toLong()) {
                     totalContentLength -= chunkBytesReceived
-                    if (totalContentLength <= 0) {
+                    if (totalContentLength <= 0L) {
                         return C.RESULT_END_OF_INPUT
                     }
                 }
@@ -122,9 +126,16 @@ class YoutubeChunkedDataSourceFactory(
                 return try {
                     openNextChunk()
                     upstream.read(buffer, offset, length)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to open next chunk at $currentChunkStart: ${e.message}")
-                    C.RESULT_END_OF_INPUT
+                } catch (e: HttpDataSource.InvalidResponseCodeException) {
+                    if (e.responseCode == 416) {
+                        C.RESULT_END_OF_INPUT
+                    } else {
+                        Log.w(TAG, "Chunk HTTP ${e.responseCode} at $currentChunkStart")
+                        throw e
+                    }
+                } catch (e: IOException) {
+                    Log.w(TAG, "Chunk IO error at $currentChunkStart: ${e.message}")
+                    throw e
                 }
             }
 

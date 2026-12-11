@@ -478,9 +478,7 @@ fun StreamScreen(
                 )
 
                 // Right side - Sleek Cinema Streams container
-                val streamDynamicAccent = com.nuvio.tv.ui.screens.player.rememberDynamicArtworkAccent(
-                    uiState.backdrop ?: uiState.poster
-                )
+                val streamDynamicAccent: Color? = null
                 RightStreamSection(
                     isLoading = uiState.isLoading,
                     dynamicAccent = streamDynamicAccent,
@@ -1362,7 +1360,7 @@ private fun StreamsList(
                     stream = stream,
                     runtimeMinutes = runtimeMinutes,
                     dynamicAccent = dynamicAccent,
-                    isBestMatch = highlightFirstBestMatch && index == 0,
+                    isBestMatch = index == 0,
                     showFileSizeBadges = showFileSizeBadges,
                     showAddonLogo = showAddonLogo,
                     badgePlacement = badgePlacement,

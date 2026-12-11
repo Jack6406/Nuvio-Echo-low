@@ -178,9 +178,18 @@ class MetaDetailsViewModel @Inject constructor(
                 .collect { _posterCardCornerRadiusDp.value = it }
         }
         observeShowFullReleaseDate()
+        prewarmStreamHosts()
         startStreamPrefetch()
         observeHideUnreleasedContent()
         loadMeta()
+    }
+
+    private fun prewarmStreamHosts() {
+        viewModelScope.launch(Dispatchers.IO) {
+            listOf("api.torbox.app", "torrentio.strem.fun", "comet.elfhosted.com").forEach { host ->
+                runCatching { java.net.InetAddress.getAllByName(host) }
+            }
+        }
     }
 
     /**

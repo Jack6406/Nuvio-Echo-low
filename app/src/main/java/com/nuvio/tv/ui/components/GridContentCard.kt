@@ -205,10 +205,12 @@ fun GridContentCard(
                 }
                 val revalidationKey = com.nuvio.tv.core.image.rememberImageRevalidationKey(effectiveImageUrl)
                 val imageModel = remember(effectiveImageUrl, requestWidthPx, requestHeightPx, revalidationKey) {
+                    val cappedW = if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) requestWidthPx.coerceAtMost(180) else requestWidthPx
+                    val cappedH = if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) requestHeightPx.coerceAtMost(270) else requestHeightPx
                     val builder = ImageRequest.Builder(context)
                         .data(effectiveImageUrl)
-                        .crossfade(imageCrossfade)
-                        .size(width = requestWidthPx, height = requestHeightPx)
+                        .crossfade(if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) false else imageCrossfade)
+                        .size(width = cappedW, height = cappedH)
                         .memoryCacheKey("${effectiveImageUrl}_${requestWidthPx}x${requestHeightPx}_v$revalidationKey")
                     if (revalidationKey > 0) {
                         builder.placeholderMemoryCacheKey("${effectiveImageUrl}_${requestWidthPx}x${requestHeightPx}_v${revalidationKey - 1}")

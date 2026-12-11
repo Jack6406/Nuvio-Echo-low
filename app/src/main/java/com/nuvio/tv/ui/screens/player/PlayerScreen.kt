@@ -1836,19 +1836,7 @@ private fun PlayerScreenContent(
             SeekOverlayHost(viewModel = viewModel, seekThumbnails = seekThumbnails)
         }
 
-        // Episodes/streams side panel (slides in from right)
-        AnimatedVisibility(
-            visible = uiState.showEpisodesPanel && uiState.error == null,
-            enter = fadeIn(animationSpec = tween(120)),
-            exit = fadeOut(animationSpec = tween(120))
-        ) {
-            // Scrim (fades in/out, no slide)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-            )
-        }
+        // Episodes/streams side panel uses clear floating frosted glass (no full-screen dark scrim)
 
         // Panel itself (slides in from right)
         AnimatedVisibility(

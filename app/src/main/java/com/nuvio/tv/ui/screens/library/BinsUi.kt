@@ -130,7 +130,7 @@ internal fun BinStar(starred: Boolean, focused: Boolean, binFocused: Boolean, mo
             !starred -> 0f
             focused -> 1f
             else -> 0.9f
-        }, tween(200), label = "binStarFill"
+        }, tween(if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) 60 else 160), label = "binStarFill"
     )
     val outlineAlpha by animateFloatAsState(
         when {
@@ -138,9 +138,9 @@ internal fun BinStar(starred: Boolean, focused: Boolean, binFocused: Boolean, mo
             focused -> 1f
             binFocused -> 0.55f
             else -> 0.35f
-        }, tween(200), label = "binStarOutline"
+        }, tween(if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) 60 else 160), label = "binStarOutline"
     )
-    val grow by animateFloatAsState(if (focused) 1.18f else 1f, tween(200), label = "binStarGrow")
+    val grow by animateFloatAsState(if (focused) 1.18f else 1f, tween(if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) 60 else 160), label = "binStarGrow")
     Canvas(modifier) {
         val s = size.minDimension / 24f * grow
         translate((size.width - 24f * s) / 2f, (size.height - 24f * s) / 2f) {
@@ -165,7 +165,7 @@ internal fun BinsTextPill(
     content: (@Composable (Color) -> Unit)? = null
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.04f else 1f, tween(160), label = "binsPillScale")
+    val scale by animateFloatAsState(if (focused) 1.04f else 1f, tween(if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) 60 else 140), label = "binsPillScale")
     Row(
         modifier = modifier
             .androidxScale(scale)
@@ -206,7 +206,7 @@ internal fun BinsIconPill(
     armed: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.04f else 1f, tween(160), label = "binsIconPillScale")
+    val scale by animateFloatAsState(if (focused) 1.04f else 1f, tween(if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) 60 else 140), label = "binsIconPillScale")
     val color = Color.White
     Row(
         modifier = modifier

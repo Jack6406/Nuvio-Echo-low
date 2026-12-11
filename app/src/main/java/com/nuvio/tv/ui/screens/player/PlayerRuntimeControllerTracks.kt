@@ -1661,6 +1661,27 @@ internal fun PlayerRuntimeController.tryAutoSelectPreferredSubtitleFromAvailable
         return
     }
 
+    if (state.subtitleStyle.preferAddonSubtitlesFirst && !forcedOnly) {
+        if (state.isLoadingAddonSubtitles && state.addonSubtitles.isEmpty()) {
+            Log.d(PlayerRuntimeController.TAG, "AUTO_SUB defer: addon subtitles first enabled, waiting for addon load")
+            return
+        }
+        val preferredAddon = targets.firstNotNullOfOrNull { target ->
+            state.addonSubtitles.firstOrNull { subtitle ->
+                PlayerSubtitleUtils.matchesLanguageCode(subtitle.lang, target)
+            }
+        }
+        if (preferredAddon != null) {
+            autoSubtitleSelected = true
+            if (state.selectedAddonSubtitle?.id != preferredAddon.id) {
+                Log.d(PlayerRuntimeController.TAG, "AUTO_SUB pick addon first: lang=${preferredAddon.lang} addon=${preferredAddon.addonName}")
+                selectAddonSubtitle(preferredAddon)
+                maybeRunAutomaticSubtitleSync(preferredAddon)
+            }
+            return
+        }
+    }
+
     val internalIndex = findBestInternalSubtitleTrackIndex(
         subtitleTracks = state.subtitleTracks,
         targets = targets,

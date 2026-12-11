@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -133,8 +134,8 @@ internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassMod
         brush = Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = 0.42f),
-                Color.White.copy(alpha = 0.20f),
-                Color.White.copy(alpha = 0.30f)
+                Color.White.copy(alpha = 0.12f),
+                Color.White.copy(alpha = 0.24f)
             )
         ),
         shape = shape
@@ -169,20 +170,22 @@ internal fun PlayerGlassClockRow(
             color = Color.White,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
             maxLines = 1
         )
         if (endsAtText != null) {
             Text(
-                text = "|",
-                color = Color.White.copy(alpha = 0.32f),
+                text = "·",
+                color = Color.White.copy(alpha = 0.42f),
                 fontSize = 12.sp,
                 maxLines = 1
             )
             Text(
                 text = "ends at $endsAtText",
-                color = Color.White.copy(alpha = 0.78f),
+                color = Color.White.copy(alpha = 0.80f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 maxLines = 1
             )
         }

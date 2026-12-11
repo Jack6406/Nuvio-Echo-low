@@ -44,11 +44,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -333,26 +335,25 @@ internal fun SleekCinemaStreamCard(
     }
     var isFocused by remember { mutableStateOf(false) }
 
-    val cardShape = RoundedCornerShape(12.dp)
-    val resolvedAccent = dynamicAccent ?: Color(0xFFF3C653)
+    val cardShape = RoundedCornerShape(14.dp)
     val (tileBg, tileBorder, resTextColor, accentColor) = when (meta.qualityTier) {
         StreamQuality.P2160 -> QuadColor(
-            resolvedAccent.copy(alpha = 0.24f),
-            resolvedAccent.copy(alpha = 0.68f),
-            resolvedAccent,
-            resolvedAccent
+            Color.White.copy(alpha = 0.18f),
+            Color.White.copy(alpha = 0.52f),
+            Color.White,
+            Color.White
         )
         StreamQuality.P1080 -> QuadColor(
-            resolvedAccent.copy(alpha = 0.20f),
-            resolvedAccent.copy(alpha = 0.62f),
-            resolvedAccent,
-            resolvedAccent
+            Color.White.copy(alpha = 0.14f),
+            Color.White.copy(alpha = 0.44f),
+            Color.White,
+            Color.White
         )
         else -> QuadColor(
-            Color.White.copy(alpha = 0.10f),
+            Color.White.copy(alpha = 0.09f),
             Color.White.copy(alpha = 0.24f),
             Color.White.copy(alpha = 0.90f),
-            resolvedAccent
+            Color.White
         )
     }
 
@@ -401,11 +402,27 @@ internal fun SleekCinemaStreamCard(
         shape = CardDefaults.shape(shape = cardShape),
         border = CardDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, borderColor),
+                border = BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            if (isCurrentStream) Color(0xFF34D399).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.30f),
+                            if (isCurrentStream) Color(0xFF34D399).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.10f)
+                        )
+                    )
+                ),
                 shape = cardShape
             ),
             focusedBorder = Border(
-                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.48f)),
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White,
+                            Color.White.copy(alpha = 0.72f)
+                        )
+                    )
+                ),
                 shape = cardShape
             )
         ),
@@ -511,11 +528,11 @@ internal fun SleekCinemaStreamCard(
                                     bg = Color(0xFF103628).copy(alpha = 0.85f),
                                     fg = Color(0xFF34D399)
                                 )
-                            } else if (isBestMatch && !compact) {
+                            } else if (isBestMatch) {
                                 SleekPillChip(
                                     text = "BEST",
-                                    bg = Color(0xFF163559).copy(alpha = 0.85f),
-                                    fg = Color(0xFF7DD3FC)
+                                    bg = Color.White.copy(alpha = 0.24f),
+                                    fg = Color.White
                                 )
                             }
                         }
@@ -570,6 +587,7 @@ internal fun SleekCinemaStreamCard(
                                     color = Color.White,
                                     fontSize = if (compact) 13.sp else 14.sp,
                                     fontWeight = FontWeight.Bold,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
                                     maxLines = 1
                                 )
                                 Text(
@@ -586,6 +604,7 @@ internal fun SleekCinemaStreamCard(
                                     text = rightSub,
                                     color = Color(0xFF9CA3AF),
                                     fontSize = 10.sp,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
                                     maxLines = 1
                                 )
                             }

@@ -101,8 +101,12 @@ fun StreamBadgeChips(
     modifier: Modifier = Modifier
 ) {
     val imageBadges = remember(badges) { badges.filter { it.imageURL.isNotBlank() } }
+    val textBadges = remember(badges, imageBadges) {
+        if (imageBadges.isNotEmpty()) emptyList()
+        else badges.filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }.take(6)
+    }
     val sizeBytes = fileSizeBytes.takeIf { showFileSizeBadge }
-    if (imageBadges.isEmpty() && sizeBytes == null) return
+    if (imageBadges.isEmpty() && textBadges.isEmpty() && sizeBytes == null) return
 
     val chipAlpha = if (animate) {
         val alpha = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -129,6 +133,9 @@ fun StreamBadgeChips(
         ) {
             imageBadges.forEach { badge ->
                 StreamImportedBadgeChip(badge = badge)
+            }
+            textBadges.forEach { badge ->
+                StreamTextFallbackBadgeChip(label = badge.name)
             }
             if (sizeBytes != null) {
                 StreamFileSizeBadge(bytes = sizeBytes)
@@ -237,4 +244,24 @@ private fun String.toBadgeColorOrNull(): Color? {
         else -> return null
     }
     return argb.toLongOrNull(16)?.let { Color(it) }
+}
+
+@Composable
+private fun StreamTextFallbackBadgeChip(label: String) {
+    Box(
+        modifier = Modifier
+            .height(19.dp)
+            .clip(BadgeChipShape)
+            .background(Color.White.copy(alpha = 0.12f), BadgeChipShape)
+            .border(0.75.dp, Color.White.copy(alpha = 0.28f), BadgeChipShape)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.94f),
+            maxLines = 1
+        )
+    }
 }

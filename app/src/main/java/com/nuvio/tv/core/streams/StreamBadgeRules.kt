@@ -375,10 +375,29 @@ internal object StreamBadgeMatcher {
             .filter { it.isNotBlank() }
             .distinct()
 
-        return if (candidates.size <= 1) {
+        val joined = candidates.joinToString(" ")
+        val aliases = buildList {
+            if (Regex("(?<![a-z0-9])web(?![a-z0-9_-])", RegexOption.IGNORE_CASE).containsMatchIn(joined) &&
+                !Regex("web[ ._-]?dl|webrip", RegexOption.IGNORE_CASE).containsMatchIn(joined)
+            ) add("WEB-DL")
+            if (Regex("(?<![a-z0-9])(eac3|e-ac-3|ec-?3)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
+                add("DD+ EAC3")
+            }
+            if (Regex("(?<![a-z0-9])(x265|h\.?265)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
+                add("HEVC")
+            }
+            if (Regex("(?<![a-z0-9])(x264|h\.?264)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
+                add("AVC")
+            }
+            if (Regex("(?<![a-z0-9])(dovi|dv)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
+                add("Dolby Vision")
+            }
+        }
+        val combined = if (aliases.isEmpty()) joined else "$joined ${aliases.joinToString(" ")}"
+        return if (candidates.size <= 1 && aliases.isEmpty()) {
             candidates
         } else {
-            candidates + candidates.joinToString(" ")
+            candidates + combined
         }
     }
 }

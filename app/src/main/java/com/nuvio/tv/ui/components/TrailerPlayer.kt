@@ -71,7 +71,7 @@ internal fun trailerSourcePlan(audioUrl: String?, muted: Boolean): TrailerSource
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun ExoPlayer.loadTrailer(videoUrl: String, audioUrl: String?, muted: Boolean) {
     val plan = trailerSourcePlan(audioUrl, muted)
-    if (plan == TrailerSourcePlan.SINGLE_URL) {
+    if (plan == TrailerSourcePlan.SINGLE_URL && !videoUrl.contains("googlevideo.com")) {
         setMediaItem(MediaItem.fromUri(videoUrl))
         return
     }
@@ -79,8 +79,11 @@ private fun ExoPlayer.loadTrailer(videoUrl: String, audioUrl: String?, muted: Bo
         .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
     val video = factory.createMediaSource(MediaItem.fromUri(videoUrl))
     setMediaSource(
-        if (plan == TrailerSourcePlan.CHUNKED_VIDEO_ONLY) video
-        else MergingMediaSource(video, factory.createMediaSource(MediaItem.fromUri(audioUrl!!)))
+        if (plan == TrailerSourcePlan.CHUNKED_VIDEO_AND_AUDIO && !audioUrl.isNullOrBlank()) {
+            MergingMediaSource(video, factory.createMediaSource(MediaItem.fromUri(audioUrl)))
+        } else {
+            video
+        }
     )
 }
 

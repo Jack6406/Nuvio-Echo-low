@@ -109,35 +109,15 @@ internal fun EpisodesSidePanel(
         }
     }
 
-    val currentEpThumb = remember(uiState.episodes, uiState.currentSeason, uiState.currentEpisode, uiState.backdrop) {
-        uiState.episodes.firstOrNull {
-            it.season == uiState.currentSeason && it.episode == uiState.currentEpisode
-        }?.thumbnail?.takeIf { it.isNotBlank() } ?: uiState.backdrop
-    }
-    val panelTint = com.nuvio.tv.ui.newlook.home.rememberArtworkTint(currentEpThumb)
-
-    // Right panel only (scrim is handled in PlayerScreen)
+    // Clear neutral frosted glass floating panel (matching Audio/Subtitles/Quality/Sources)
     Box(
         modifier = modifier
+            .padding(top = 18.dp, end = 22.dp, bottom = 18.dp)
             .fillMaxHeight()
-            .width(520.dp)
-            .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(
-                if (panelTint != null) {
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to panelTint.copy(alpha = 0.28f),
-                        0.5f to Color(14, 17, 26, 224),
-                        1f to Color(10, 12, 18, 238)
-                    )
-                } else {
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to Color(22, 26, 36, 226),
-                        1f to Color(12, 14, 20, 238)
-                    )
-                }
-            )
+            .width(420.dp)
+            .playerLiquidGlassModal(PlayerLiquidGlassModalShape)
     ) {
-        Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
+        Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -490,6 +470,7 @@ private fun EpisodeStreamsView(
                 }) { index, stream ->
                     StreamItem(
                         stream = stream,
+                        isBestMatch = index == 0,
                         focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
                         showFileSizeBadges = uiState.showFileSizeBadges,
                         showAddonLogo = uiState.showAddonLogo,
@@ -680,8 +661,8 @@ private fun EpisodesSeasonTabs(
                     .onFocusChanged { isFocused = it.isFocused },
                 shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.spacing.xl)),
                 colors = CardDefaults.colors(
-                    containerColor = if (isSelected) Color(0xFFF5F5F5) else NuvioTheme.colors.BackgroundCard,
-                    focusedContainerColor = if (isSelected) Color.White else NuvioTheme.colors.Secondary
+                    containerColor = if (isSelected) Color.White else Color.White.copy(alpha = 0.12f),
+                    focusedContainerColor = Color.White
                 ),
                 border = CardDefaults.border(
                     border = Border(
@@ -786,17 +767,21 @@ private fun EpisodeItem(
                 false
             },
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.FocusBackground
+            containerColor = Color.White.copy(alpha = 0.08f),
+            focusedContainerColor = Color.White.copy(alpha = 0.22f)
         ),
         border = CardDefaults.border(
+            border = Border(
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                shape = RoundedCornerShape(14.dp)
+            ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = RoundedCornerShape(NuvioTheme.radii.xl)
+                border = BorderStroke(1.5.dp, Color.White),
+                shape = RoundedCornerShape(14.dp)
             )
         ),
         scale = CardDefaults.scale(focusedScale = 1.01f),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.xl))
+        shape = CardDefaults.shape(shape = RoundedCornerShape(14.dp))
     ) {
         Row(
             modifier = Modifier
