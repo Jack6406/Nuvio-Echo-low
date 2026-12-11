@@ -383,10 +383,10 @@ internal object StreamBadgeMatcher {
             if (Regex("(?<![a-z0-9])(eac3|e-ac-3|ec-?3)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
                 add("DD+ EAC3")
             }
-            if (Regex("(?<![a-z0-9])(x265|h\.?265)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
+            if (Regex("(?<![a-z0-9])(x265|h\\.?265)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
                 add("HEVC")
             }
-            if (Regex("(?<![a-z0-9])(x264|h\.?264)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
+            if (Regex("(?<![a-z0-9])(x264|h\\.?264)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
                 add("AVC")
             }
             if (Regex("(?<![a-z0-9])(dovi|dv)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(joined)) {
