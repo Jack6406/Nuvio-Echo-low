@@ -338,6 +338,15 @@ fun GridContentCard(
                     )
                 }
 
+                if (LocalShowLibraryBadge.current && LocalLibraryIds.current.containsMediaId(item.id)) {
+                    InLibraryBadge(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = NuvioTheme.spacing.sm, top = NuvioTheme.spacing.sm)
+                            .zIndex(2f)
+                    )
+                }
+
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier

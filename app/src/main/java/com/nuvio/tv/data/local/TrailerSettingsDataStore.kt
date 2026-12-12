@@ -26,6 +26,7 @@ class TrailerSettingsDataStore @Inject constructor(
     private val delaySecondsKey = intPreferencesKey("trailer_delay_seconds")
     private val playInBackgroundKey = booleanPreferencesKey("trailer_play_in_background")
     private val pauseOnScrollKey = booleanPreferencesKey("trailer_pause_on_scroll")
+    private val preferImdbTrailersKey = booleanPreferencesKey("trailer_prefer_imdb")
 
     val settings: Flow<TrailerSettings> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.map { prefs ->
@@ -33,7 +34,8 @@ class TrailerSettingsDataStore @Inject constructor(
                 enabled = false,
                 delaySeconds = prefs[delaySecondsKey] ?: 7,
                 playInBackground = false,
-                pauseOnScroll = prefs[pauseOnScrollKey] ?: true
+                pauseOnScroll = prefs[pauseOnScrollKey] ?: true,
+                preferImdbTrailers = prefs[preferImdbTrailersKey] ?: false
             )
         }
     }
@@ -53,11 +55,16 @@ class TrailerSettingsDataStore @Inject constructor(
     suspend fun setPauseOnScroll(enabled: Boolean) {
         store().edit { it[pauseOnScrollKey] = enabled }
     }
+
+    suspend fun setPreferImdbTrailers(enabled: Boolean) {
+        store().edit { it[preferImdbTrailersKey] = enabled }
+    }
 }
 
 data class TrailerSettings(
     val enabled: Boolean = false,
     val delaySeconds: Int = 7,
     val playInBackground: Boolean = false,
-    val pauseOnScroll: Boolean = true
+    val pauseOnScroll: Boolean = true,
+    val preferImdbTrailers: Boolean = false
 )

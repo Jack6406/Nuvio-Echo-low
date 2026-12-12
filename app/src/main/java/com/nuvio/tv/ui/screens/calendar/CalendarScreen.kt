@@ -932,7 +932,7 @@ private fun FeaturePanel(entry: CalendarEntry?, locale: Locale) {
             val code = stringResource(R.string.calendar_episode_code, episode.season, episode.episode)
             Text(
                 text = if (entry.date != null) {
-                    listOfNotNull(code, episode.name).joinToString("  ·  ")
+                    listOfNotNull(code, episode.airTimeLabel, episode.name).joinToString("  ·  ")
                 } else {
                     stringResource(
                         R.string.calendar_last_episode,
@@ -1141,8 +1141,12 @@ private fun ActionsDialog(
         title = entry.show.title,
         subtitle = when {
             entry.date != null && episode != null ->
-                stringResource(R.string.calendar_episode_code, episode.season, episode.episode) + " · " +
-                    dayLabel(entry.date, locale) + " · " + relativeDays(entry.daysAway ?: 0L, locale)
+                listOfNotNull(
+                    stringResource(R.string.calendar_episode_code, episode.season, episode.episode),
+                    dayLabel(entry.date, locale),
+                    episode.airTimeLabel,
+                    relativeDays(entry.daysAway ?: 0L, locale)
+                ).joinToString(" · ")
             else -> stringResource(R.string.calendar_no_date)
         },
         width = 460.dp

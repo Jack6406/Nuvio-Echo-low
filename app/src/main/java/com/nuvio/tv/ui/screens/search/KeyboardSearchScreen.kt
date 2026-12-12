@@ -500,6 +500,9 @@ fun KeyboardSearchScreen(
                     )
                 }
             } else {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.nuvio.tv.ui.components.LocalShowLibraryBadge provides true
+                ) {
                 BrowsePosterGrid(
                     items = gridItems,
                     isLoading = gridLoading,
@@ -553,6 +556,7 @@ fun KeyboardSearchScreen(
                             }
                         }
                 )
+                }
             }
         }
     }

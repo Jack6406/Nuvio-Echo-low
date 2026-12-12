@@ -39,7 +39,9 @@ class TrailerService(
     /** The tallest trailer picture to fetch for a surface that many pixels tall (null: full screen). */
     private val maxTrailerVideoHeight: suspend (surfaceHeightPx: Int?) -> Int = { Int.MAX_VALUE },
     /** IMDb's copy of the trailer, when YouTube has none or refuses (null in tests: no fallback). */
-    private val imdbTrailerSource: ImdbTrailerSource? = null
+    private val imdbTrailerSource: ImdbTrailerSource? = null,
+    /** When true, try IMDb direct MP4 trailers before YouTube. */
+    private val preferImdbTrailers: suspend () -> Boolean = { false }
 ) {
     @Inject
     constructor(
@@ -48,9 +50,7 @@ class TrailerService(
         inAppYouTubeExtractor: InAppYouTubeExtractor,
         tmdbSettingsDataStore: TmdbSettingsDataStore,
         tmdbService: TmdbService,
-        // Unused here (upstream reads its 4K trailers setting from it); kept so Hilt's constructor stays distinct from
-        // the primary one tests call with five arguments.
-        @Suppress("UNUSED_PARAMETER") trailerSettingsDataStore: com.nuvio.tv.data.local.TrailerSettingsDataStore,
+        trailerSettingsDataStore: com.nuvio.tv.data.local.TrailerSettingsDataStore,
         imdbTrailerSource: ImdbTrailerSource,
         betaSettings: com.nuvio.tv.data.local.BetaPerformanceSettingsDataStore
     ) : this(
@@ -65,7 +65,10 @@ class TrailerService(
             val quality = kotlin.runCatching { betaSettings.settings.first().trailerQuality }.getOrDefault(TrailerVideoPolicy.AUTO)
             TrailerVideoPolicy.heightFor(quality, surfaceHeightPx)
         },
-        imdbTrailerSource = imdbTrailerSource
+        imdbTrailerSource = imdbTrailerSource,
+        preferImdbTrailers = {
+            kotlin.runCatching { trailerSettingsDataStore.settings.first().preferImdbTrailers }.getOrDefault(false)
+        }
     )
 
     // Cache: "title|year|tmdbId|type|maxHeight" -> trailer playback source (NEGATIVE_CACHE sentinel for misses).
@@ -109,16 +112,26 @@ class TrailerService(
         }
         val tmdbLanguage = normalizeTmdbTrailerLanguage(tmdbSettings?.language)
 
-        val cacheKey = "$title|$year|$tmdbId|$type|${maxTrailerVideoHeight(currentCoroutineContext()[TrailerSurface]?.heightPx)}"
+        val preferImdb = preferImdbTrailers()
+        val cacheKey = "$title|$year|$tmdbId|$type|${maxTrailerVideoHeight(currentCoroutineContext()[TrailerSurface]?.heightPx)}|$preferImdb"
 
-        cache[cacheKey]?.let { cached ->
-            val hit = cached !== NEGATIVE_CACHE
-            Log.d(TAG, "Cache hit for $cacheKey: $hit")
-            return@withContext if (hit) cached else null
+        if (!preferImdb) {
+            cache[cacheKey]?.let { cached ->
+                val hit = cached !== NEGATIVE_CACHE
+                Log.d(TAG, "Cache hit for $cacheKey: $hit")
+                return@withContext if (hit) cached else null
+            }
         }
 
         try {
-            Log.d(TAG, "Searching trailer: title=$title, year=$year, tmdbId=$tmdbId, type=$type")
+            Log.d(TAG, "Searching trailer: title=$title, year=$year, tmdbId=$tmdbId, type=$type, preferImdb=$preferImdb")
+
+            if (preferImdb) {
+                imdbFallback(tmdbId, type)?.let { imdb ->
+                    Log.d(TAG, "Using preferred IMDb trailer for $title")
+                    return@withContext imdb
+                }
+            }
 
             // TMDB-first path. Gated on `useTrailers` above so the
             // user's toggle in TMDB enrichment settings is honored.
@@ -136,9 +149,11 @@ class TrailerService(
             // YouTube had nothing, or refused (it bot-checks every client from an address it has flagged, and
             // then nothing plays for minutes). IMDb's own copy of the trailer. Not kept in [cache]: its links
             // expire, and ImdbTrailerSource keeps it only until then.
-            imdbFallback(tmdbId, type)?.let { imdb ->
-                Log.w(TAG, "Using IMDb's trailer for $title (YouTube ${if (inAppYouTubeExtractor.isRateLimited()) "rate limited" else "had none"})")
-                return@withContext imdb
+            if (!preferImdb) {
+                imdbFallback(tmdbId, type)?.let { imdb ->
+                    Log.w(TAG, "Using IMDb's trailer for $title (YouTube ${if (inAppYouTubeExtractor.isRateLimited()) "rate limited" else "had none"})")
+                    return@withContext imdb
+                }
             }
             Log.w(TAG, "TMDB path exhausted; no YouTube trailer key resolved for backend /trailer fallback")
             // Only cache negative result if tmdbId was available — if null, enrichment

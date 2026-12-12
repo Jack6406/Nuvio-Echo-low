@@ -465,12 +465,13 @@ private fun EpisodeStreamsView(
                         }
                     }
             ) {
+                val bestStreamIndex = com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.episodeFilteredStreams)
                 itemsIndexed(uiState.episodeFilteredStreams, key = { index, _ ->
                     streamKeys[index]
                 }) { index, stream ->
                     StreamItem(
                         stream = stream,
-                        isBestMatch = index == 0,
+                        isBestMatch = index == bestStreamIndex,
                         focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
                         showFileSizeBadges = uiState.showFileSizeBadges,
                         showAddonLogo = uiState.showAddonLogo,

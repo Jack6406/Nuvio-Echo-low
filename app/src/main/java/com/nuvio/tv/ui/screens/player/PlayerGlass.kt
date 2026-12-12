@@ -117,7 +117,10 @@ internal val PlayerLiquidGlassModalShape = RoundedCornerShape(18.dp)
  * zero color/blue tint — pure neutral translucency so the live video shines through cleanly,
  * framed by a crisp 1dp specular white rim.
  */
-internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassModalShape): Modifier = this
+internal fun Modifier.playerLiquidGlassModal(
+    shape: Shape = PlayerLiquidGlassModalShape,
+    focusBiasY: Float = 0.22f
+): Modifier = this
     .clip(shape)
     .background(Color.Black.copy(alpha = 0.16f))
     .background(
@@ -129,17 +132,27 @@ internal fun Modifier.playerLiquidGlassModal(shape: Shape = PlayerLiquidGlassMod
             )
         )
     )
-    .border(
-        width = 1.dp,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.42f),
-                Color.White.copy(alpha = 0.12f),
-                Color.White.copy(alpha = 0.24f)
+    .drawWithCache {
+        val clampedBias = focusBiasY.coerceIn(0.05f, 0.95f)
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val cutEdgeBrush = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.White.copy(alpha = 0.46f),
+                (clampedBias * 0.65f).coerceIn(0.02f, 0.90f) to Color.White.copy(alpha = 0.26f),
+                clampedBias to Color.White.copy(alpha = 0.62f),
+                (clampedBias + 0.22f).coerceAtMost(0.98f) to Color.White.copy(alpha = 0.14f),
+                1.0f to Color.White.copy(alpha = 0.24f)
             )
-        ),
-        shape = shape
-    )
+        )
+        onDrawWithContent {
+            drawContent()
+            drawOutline(
+                outline = outline,
+                brush = cutEdgeBrush,
+                style = Stroke(width = 1.25.dp.toPx())
+            )
+        }
+    }
 
 /** Formats live clock ("h:mm a") and optional "ends at h:mm a" when [remainingMs] > 0. */
 @Composable

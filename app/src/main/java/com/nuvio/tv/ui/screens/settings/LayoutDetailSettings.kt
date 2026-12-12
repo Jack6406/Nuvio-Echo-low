@@ -75,6 +75,14 @@ internal fun LayoutDetailPageSection(
             onEvent(LayoutSettingsEvent.SetDetailPageTrailerButtonEnabled(!uiState.detailPageTrailerButtonEnabled))
         }
     )
+    SettingsToggleRow(
+        title = stringResource(R.string.layout_prefer_imdb_trailers),
+        subtitle = stringResource(R.string.layout_prefer_imdb_trailers_sub),
+        checked = uiState.detailPagePreferImdbTrailers,
+        onToggle = {
+            onEvent(LayoutSettingsEvent.SetDetailPagePreferImdbTrailers(!uiState.detailPagePreferImdbTrailers))
+        }
+    )
 
     SettingsSectionLabel(text = stringResource(R.string.layout_detail_group_metadata))
     SettingsToggleRow(

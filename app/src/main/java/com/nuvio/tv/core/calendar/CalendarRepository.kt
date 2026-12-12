@@ -353,13 +353,7 @@ class CalendarRepository @Inject constructor(
         }
     }
 
-    private fun resolveTvMazeAirTimeLabel(imdbId: String?, networkName: String?): String? {
-        val streamingNetworks = setOf(
-            "netflix", "prime video", "amazon", "disney+", "apple tv+", "apple tv",
-            "hulu", "max", "hbo max", "paramount+", "peacock", "crunchyroll"
-        )
-        val cleanNet = networkName?.trim()?.lowercase().orEmpty()
-        if (cleanNet in streamingNetworks) return "Streaming"
+    private fun resolveTvMazeAirTimeLabel(imdbId: String?, @Suppress("UNUSED_PARAMETER") networkName: String?): String? {
         val cleanImdb = imdbId?.trim()?.takeIf { it.startsWith("tt", ignoreCase = true) } ?: return null
         return runCatching {
             val lookupUrl = java.net.URL("https://api.tvmaze.com/lookup/shows?imdb=$cleanImdb")
@@ -370,15 +364,48 @@ class CalendarRepository @Inject constructor(
             if (conn.responseCode !in 200..299) return null
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val root = org.json.JSONObject(body)
-            val webChannel = root.optJSONObject("webChannel")?.optString("name")?.takeIf { it.isNotBlank() }
+
+            // 1. Prefer exact ISO-8601 airstamp from TVmaze nextepisode (works for both broadcast & streaming drops)
+            val nextEpHref = root.optJSONObject("_links")
+                ?.optJSONObject("nextepisode")
+                ?.optString("href")
+                ?.takeIf { it.startsWith("http") }
+            if (nextEpHref != null) {
+                val exact = fetchTvMazeNextEpisodeLocalTime(nextEpHref)
+                if (!exact.isNullOrBlank()) return exact
+            }
+
+            // 2. Fallback to show's scheduled air time converted to device local 12-hour clock
             val scheduleTime = root.optJSONObject("schedule")?.optString("time")?.takeIf { it.isNotBlank() }
             val tzName = root.optJSONObject("network")?.optJSONObject("country")?.optString("timezone")
                 ?: root.optJSONObject("webChannel")?.optJSONObject("country")?.optString("timezone")
-            when {
-                webChannel != null && scheduleTime.isNullOrBlank() -> "Streaming"
-                !scheduleTime.isNullOrBlank() -> formatAirTimeInLocalZone(scheduleTime, tzName)
-                else -> null
+            if (!scheduleTime.isNullOrBlank()) {
+                formatAirTimeInLocalZone(scheduleTime, tzName)
+            } else {
+                null
             }
+        }.getOrNull()
+    }
+
+    private fun fetchTvMazeNextEpisodeLocalTime(episodeUrl: String): String? {
+        return runCatching {
+            val conn = (java.net.URL(episodeUrl).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 3500
+                readTimeout = 3500
+            }
+            if (conn.responseCode !in 200..299) return null
+            val epBody = conn.inputStream.bufferedReader().use { it.readText() }
+            val epJson = org.json.JSONObject(epBody)
+            val airstamp = epJson.optString("airstamp").takeIf { it.isNotBlank() }
+            if (airstamp != null) {
+                val localZdt = java.time.OffsetDateTime.parse(airstamp)
+                    .atZoneSameInstant(java.time.ZoneId.systemDefault())
+                return localZdt.format(
+                    java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.getDefault())
+                )
+            }
+            val airtime = epJson.optString("airtime").takeIf { it.isNotBlank() }
+            if (airtime != null) formatAirTimeInLocalZone(airtime, null) else null
         }.getOrNull()
     }
 

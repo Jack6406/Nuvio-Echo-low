@@ -239,6 +239,9 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var deepLinkHandler: DeepLinkHandler
 
+    @Inject
+    lateinit var libraryRepository: com.nuvio.tv.domain.repository.LibraryRepository
+
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
 
@@ -286,6 +289,7 @@ open class MainActivity : ComponentActivity() {
         PluginRuntimeHooks.onActivityCreate(this)
 
         window?.decorView?.post {
+            applyLauncherAccessibilityBypass()
             val snapshot = com.nuvio.tv.core.player.DisplayCapabilities.detect(this)
             com.nuvio.tv.core.player.DisplayCapabilities.logSummary(snapshot)
         }
@@ -327,11 +331,10 @@ open class MainActivity : ComponentActivity() {
             LaunchedEffect(authSessionNoticeDataStore, context) {
                 authSessionNoticeDataStore.pendingNotice.collect { notice ->
                     if (notice == StartupAuthNotice.NUVIO) {
-                        Toast.makeText(
-                            context,
+                        com.nuvio.tv.ui.components.GlassToastBus.show(
                             context.getString(R.string.auth_notice_nuvio_logged_out),
-                            Toast.LENGTH_LONG
-                        ).show()
+                            durationMs = 3600L
+                        )
                         authSessionNoticeDataStore.consumeNotice(notice)
                     }
                 }
@@ -743,12 +746,18 @@ open class MainActivity : ComponentActivity() {
                         val url = pendingDeepLink ?: return@LaunchedEffect
                         val deepLink = DeepLinkParser.parse(url)
                         if (deepLink is AppDeepLink.AddonInstall && (needsEssentialAddonSetup || !setupDone)) {
-                            Toast.makeText(context, context.getString(R.string.addon_installing), Toast.LENGTH_SHORT).show()
+                            com.nuvio.tv.ui.components.GlassToastBus.show(
+                                context.getString(R.string.addon_installing),
+                                durationMs = 2200L
+                            )
                             val installResult = deepLinkHandler.installAddon(deepLink.manifestUrl)
                             if (pendingDeepLinkUrl.value == url) {
                                 pendingDeepLinkUrl.value = null
                             }
-                            Toast.makeText(context, installResult.message, Toast.LENGTH_LONG).show()
+                            com.nuvio.tv.ui.components.GlassToastBus.show(
+                                installResult.message,
+                                durationMs = 3600L
+                            )
                         }
                     }
 
@@ -1090,6 +1099,9 @@ open class MainActivity : ComponentActivity() {
                             focusedSplashTheme = null
                             hasSelectedProfileThisSession = false
                         }
+                        val libraryIdSet by remember(libraryRepository) {
+                            libraryRepository.libraryItems.map { items -> items.mapTo(HashSet(items.size)) { it.id } }
+                        }.collectAsState(initial = emptySet())
                         Box(modifier = Modifier.fillMaxSize()) {
                           CompositionLocalProvider(
                               com.nuvio.tv.ui.screens.browse.LocalPosterColourMesh provides betaSettings.posterColourMesh,
@@ -1097,7 +1109,8 @@ open class MainActivity : ComponentActivity() {
                               com.nuvio.tv.ui.newlook.LocalQuietFocus provides betaSettings.quietFocus,
                               com.nuvio.tv.ui.newlook.LocalMenuGlass provides betaSettings.menuGlass,
                               com.nuvio.tv.ui.screens.detail.LocalDetailsAmbient provides
-                                  (betaSettings.homeAmbientBackground && betaSettings.detailsAmbientBackground)
+                                  (betaSettings.homeAmbientBackground && betaSettings.detailsAmbientBackground),
+                              com.nuvio.tv.ui.components.LocalLibraryIds provides libraryIdSet
                           ) {
                             com.nuvio.tv.ui.newlook.NewLookScaffold(
                                 longPressBackHeld = longPressBackHeld,
@@ -1138,6 +1151,7 @@ open class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
+                            com.nuvio.tv.ui.components.GlassToastHost()
                         }
                     }
                 } 
@@ -1201,6 +1215,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyLauncherAccessibilityBypass()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = true
         memberAccessRepository.refreshIfStale()
         lifecycleScope.launch {
@@ -1235,6 +1250,29 @@ open class MainActivity : ComponentActivity() {
         val launchMode = intent.getStringExtra("launchMode") ?: return
         if (launchMode != "stream") return
         pendingLaunchIntent.value = intent
+    }
+
+    /**
+     * Custom Android TV launchers (e.g. Monkey Launcher, Projectivy) and button remappers register
+     * non-spoken AccessibilityServices, which tricks Compose into serializing the full semantic tree
+     * on every D-pad focus change. Bypass accessibility tree reporting when NO spoken screen reader
+     * (TalkBack) is active.
+     */
+    private fun applyLauncherAccessibilityBypass() {
+        val decor = window?.decorView ?: return
+        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+        if (am == null || !am.isEnabled) {
+            decor.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            return
+        }
+        val spokenServices = am.getEnabledAccessibilityServiceList(
+            android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_SPOKEN
+        )
+        decor.importantForAccessibility = if (spokenServices.isNullOrEmpty()) {
+            android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        } else {
+            android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
     }
 
     override fun onPause() {

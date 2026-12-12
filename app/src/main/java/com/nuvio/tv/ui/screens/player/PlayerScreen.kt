@@ -1624,6 +1624,55 @@ private fun PlayerScreenContent(
             )
         }
 
+        // Non-blocking Auto-Sync Status Pill (visible while subtitle menus are closed)
+        val autoSyncPillText = uiState.subtitleAutoSyncError
+            ?: uiState.subtitleAutoSyncStatus
+            ?: if (uiState.subtitleAutoSyncLoading) "Auto-syncing subtitles..." else null
+        val showAutoSyncPill = !autoSyncPillText.isNullOrBlank() &&
+            !uiState.showSubtitleOverlay &&
+            !uiState.showSubtitleTimingDialog &&
+            !uiState.showLoadingOverlay &&
+            uiState.error == null
+        AnimatedVisibility(
+            visible = showAutoSyncPill,
+            enter = fadeIn(animationSpec = tween(180)),
+            exit = fadeOut(animationSpec = tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 28.dp, top = NuvioTheme.spacing.xl)
+                .zIndex(2.2f)
+        ) {
+            val dotColor = when {
+                !uiState.subtitleAutoSyncError.isNullOrBlank() -> Color(0xFFF87171)
+                uiState.subtitleAutoSyncLoading -> Color(0xFFFBBF24)
+                else -> Color(0xFF4ADE80)
+            }
+            Row(
+                modifier = Modifier
+                    .appleTvFrostedGlass(RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+                Text(
+                    text = autoSyncPillText.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = Color.White.copy(alpha = 0.94f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
         // Controls overlay
         AnimatedVisibility(
             visible = uiState.showControls && uiState.error == null &&
@@ -2753,27 +2802,27 @@ private fun PlayerControlsOverlay(
                 Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
             }
 
-            // Apple TV+ Floating Frosted Glass Control Dock — always LTR regardless of locale
+            // Apple TV+ Floating Frosted Glass Control Dock — Play/Pause alone on left, all other buttons on right
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Box(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterStart
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                val hasEpisodeContext = uiState.currentSeason != null && uiState.currentEpisode != null
+                val hasAudioControl = uiState.audioTracks.isNotEmpty()
+                val showNextEpisodeButton = uiState.nextEpisode?.hasAired == true &&
+                    (uiState.postPlayMode as? PostPlayMode.AutoPlay)?.let {
+                        !it.searching && it.countdownSec == null
+                    } != false
+
+                // Left: Standalone Primary Pill Button (▶ Continue / ❚❚ Pause)
                 Row(
                     modifier = Modifier
                         .appleTvFrostedGlass(RoundedCornerShape(999.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val hasEpisodeContext = uiState.currentSeason != null && uiState.currentEpisode != null
-                    val hasAudioControl = uiState.audioTracks.isNotEmpty()
-                    val showNextEpisodeButton = uiState.nextEpisode?.hasAired == true &&
-                        (uiState.postPlayMode as? PostPlayMode.AutoPlay)?.let {
-                            !it.searching && it.countdownSec == null
-                        } != false
-
-                    // 1. Standalone Primary Pill Button (▶ Continue / ❚❚ Pause)
                     NuvioLegacyPrimaryPlayButton(
                         isPlaying = uiState.isPlaying,
                         accentColor = playerAccentColor,
@@ -2785,7 +2834,16 @@ private fun PlayerControlsOverlay(
                         onDownKey = onHideControls,
                         onFocused = onResetHideTimer
                     )
+                }
 
+                // Right: All other player action buttons
+                Row(
+                    modifier = Modifier
+                        .appleTvFrostedGlass(RoundedCornerShape(999.dp))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     // 2. Subtitles (caption box icon)
                     NuvioLegacyCircleIconButton(
                         icon = Icons.Default.ClosedCaption,

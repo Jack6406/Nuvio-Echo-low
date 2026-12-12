@@ -101,6 +101,9 @@ fun DiscoverScreen(
                 icon = Icons.Default.Search
             )
         } else {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.nuvio.tv.ui.components.LocalShowLibraryBadge provides true
+            ) {
             DiscoverSection(
                 uiState = uiState,
                 posterCardStyle = posterCardStyle,
@@ -141,6 +144,7 @@ fun DiscoverScreen(
                 },
                 modifier = Modifier.padding(top = NuvioTheme.spacing.lg)
             )
+            }
         }
 
         val posterOptionsState by viewModel.posterOptions.state.collectAsState()

@@ -56,6 +56,7 @@ data class LayoutSettingsUiState(
     val detailPageTrailerAutoplayDelaySeconds: Int = 7,
     val detailPageTrailerPlayInBackground: Boolean = false,
     val detailPageTrailerPauseOnScroll: Boolean = true,
+    val detailPagePreferImdbTrailers: Boolean = false,
     val preferExternalMetaAddonDetail: Boolean = false,
     val hideUnreleasedContent: Boolean = false,
     val nextUpFromFurthestEpisode: Boolean = true,
@@ -100,6 +101,7 @@ sealed class LayoutSettingsEvent {
     data class SetDetailPageTrailerAutoplayDelaySeconds(val seconds: Int) : LayoutSettingsEvent()
     data class SetDetailPageTrailerPlayInBackground(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetDetailPageTrailerPauseOnScroll(val enabled: Boolean) : LayoutSettingsEvent()
+    data class SetDetailPagePreferImdbTrailers(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetPreferExternalMetaAddonDetail(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetHideUnreleasedContent(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetNextUpFromFurthestEpisode(val enabled: Boolean) : LayoutSettingsEvent()
@@ -239,7 +241,8 @@ class LayoutSettingsViewModel @Inject constructor(
                         detailPageTrailerAutoplayEnabled = settings.enabled,
                         detailPageTrailerAutoplayDelaySeconds = settings.delaySeconds,
                         detailPageTrailerPlayInBackground = settings.playInBackground,
-                        detailPageTrailerPauseOnScroll = settings.pauseOnScroll
+                        detailPageTrailerPauseOnScroll = settings.pauseOnScroll,
+                        detailPagePreferImdbTrailers = settings.preferImdbTrailers
                     )
                 }
             }
@@ -327,6 +330,7 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.SetDetailPageTrailerAutoplayDelaySeconds -> setDetailPageTrailerAutoplayDelaySeconds(event.seconds)
             is LayoutSettingsEvent.SetDetailPageTrailerPlayInBackground -> setDetailPageTrailerPlayInBackground(event.enabled)
             is LayoutSettingsEvent.SetDetailPageTrailerPauseOnScroll -> setDetailPageTrailerPauseOnScroll(event.enabled)
+            is LayoutSettingsEvent.SetDetailPagePreferImdbTrailers -> setDetailPagePreferImdbTrailers(event.enabled)
             is LayoutSettingsEvent.SetPreferExternalMetaAddonDetail -> setPreferExternalMetaAddonDetail(event.enabled)
             is LayoutSettingsEvent.SetHideUnreleasedContent -> setHideUnreleasedContent(event.enabled)
             is LayoutSettingsEvent.SetNextUpFromFurthestEpisode -> setNextUpFromFurthestEpisode(event.enabled)
@@ -546,6 +550,13 @@ class LayoutSettingsViewModel @Inject constructor(
         if (_uiState.value.detailPageTrailerPauseOnScroll == enabled) return
         viewModelScope.launch {
             trailerSettingsDataStore.setPauseOnScroll(enabled)
+        }
+    }
+
+    private fun setDetailPagePreferImdbTrailers(enabled: Boolean) {
+        if (_uiState.value.detailPagePreferImdbTrailers == enabled) return
+        viewModelScope.launch {
+            trailerSettingsDataStore.setPreferImdbTrailers(enabled)
         }
     }
 

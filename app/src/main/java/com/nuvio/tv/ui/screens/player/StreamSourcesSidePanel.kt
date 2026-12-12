@@ -460,6 +460,7 @@ internal fun StreamSourcesSidePanel(
                             }
                     ) {
                         val runtimeMinutes: Int? = (durationMs / 60_000L).toInt().takeIf { it > 0 }
+                        val bestStreamIndex = com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.sourceFilteredStreams)
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->
@@ -469,7 +470,7 @@ internal fun StreamSourcesSidePanel(
                                 dynamicAccent = null,
                                 focusRequester = streamFocusRequesters.getValue(streamKeys[index]),
                                 isCurrentStream = index == currentStreamIndex,
-                                isBestMatch = index == 0,
+                                isBestMatch = index == bestStreamIndex,
                                 showFileSizeBadges = uiState.showFileSizeBadges,
                                 showAddonLogo = uiState.showAddonLogo,
                                 badgePlacement = uiState.streamBadgePlacement,

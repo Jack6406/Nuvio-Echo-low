@@ -3,6 +3,10 @@
 package com.nuvio.tv.ui.screens.browse
 
 import android.view.KeyEvent as AndroidKeyEvent
+import com.nuvio.tv.ui.components.InLibraryBadge
+import com.nuvio.tv.ui.components.LocalLibraryIds
+import com.nuvio.tv.ui.components.LocalShowLibraryBadge
+import com.nuvio.tv.ui.components.containsMediaId
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
@@ -464,6 +468,13 @@ private fun BrowsePosterCard(
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (LocalShowLibraryBadge.current && LocalLibraryIds.current.containsMediaId(item.id)) {
+            InLibraryBadge(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = NuvioTheme.spacing.sm, top = NuvioTheme.spacing.sm)
             )
         }
         if (isWatched) {
