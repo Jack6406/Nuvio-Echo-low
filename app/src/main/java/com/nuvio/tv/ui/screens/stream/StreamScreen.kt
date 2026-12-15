@@ -1352,7 +1352,6 @@ private fun StreamsList(
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
         contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 14.dp)
     ) {
-        val bestStreamIndex = com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(streams)
         itemsIndexed(streams, key = { index, _ ->
             streamKeys[index]
         }) { index, stream ->
@@ -1361,7 +1360,7 @@ private fun StreamsList(
                     stream = stream,
                     runtimeMinutes = runtimeMinutes,
                     dynamicAccent = dynamicAccent,
-                    isBestMatch = index == bestStreamIndex,
+                    isBestMatch = index == 0,
                     showFileSizeBadges = showFileSizeBadges,
                     showAddonLogo = showAddonLogo,
                     badgePlacement = badgePlacement,

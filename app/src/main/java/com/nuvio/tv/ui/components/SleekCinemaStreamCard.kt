@@ -528,12 +528,6 @@ internal fun SleekCinemaStreamCard(
                                     bg = Color(0xFF103628).copy(alpha = 0.85f),
                                     fg = Color(0xFF34D399)
                                 )
-                            } else if (isBestMatch) {
-                                SleekPillChip(
-                                    text = "BEST",
-                                    bg = Color.White.copy(alpha = 0.24f),
-                                    fg = Color.White
-                                )
                             }
                         }
 
@@ -541,6 +535,13 @@ internal fun SleekCinemaStreamCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
+                            if (isBestMatch && !isCurrentStream) {
+                                SleekPillChip(
+                                    text = "BEST",
+                                    bg = Color.White.copy(alpha = 0.24f),
+                                    fg = Color.White
+                                )
+                            }
                             meta.hdrTag?.let {
                                 SleekPillChip(
                                     text = it,

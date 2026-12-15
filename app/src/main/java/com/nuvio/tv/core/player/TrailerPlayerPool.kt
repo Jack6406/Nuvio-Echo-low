@@ -139,10 +139,10 @@ class TrailerPlayerPool @Inject constructor(
         Log.d(TAG, "Creating shared trailer ExoPlayer instance (is1GbMode=$is1GbMode, forceNative=$forceNative)")
         val loadControlBuilder = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ if (is1GbMode) 8_000 else 30_000,
-                /* maxBufferMs = */ if (is1GbMode) 20_000 else 120_000,
-                /* bufferForPlaybackMs = */ if (is1GbMode) 1_500 else 5_000,
-                /* bufferForPlaybackAfterRebufferMs = */ if (is1GbMode) 3_000 else 10_000
+                /* minBufferMs = */ if (is1GbMode) 10_000 else 15_000,
+                /* maxBufferMs = */ if (is1GbMode) 24_000 else 45_000,
+                /* bufferForPlaybackMs = */ 1_500,
+                /* bufferForPlaybackAfterRebufferMs = */ 2_500
             )
         if (is1GbMode) {
             loadControlBuilder.setTargetBufferBytes(12 * 1024 * 1024)
@@ -161,14 +161,13 @@ class TrailerPlayerPool @Inject constructor(
             setParameters(
                 if (is1GbMode) {
                     buildUponParameters()
-                        .setMaxVideoSize(854, 480)
-                        .setMaxVideoBitrate(2_500_000)
+                        .setMaxVideoSize(1280, 720)
+                        .setMaxVideoBitrate(3_500_000)
+                        .setForceHighestSupportedBitrate(false)
                 } else {
                     buildUponParameters()
-                        .setMaxVideoSizeSd()
-                        .clearVideoSizeConstraints()
-                        .setForceHighestSupportedBitrate(true)
-                        .setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE)
+                        .setMaxVideoSize(1920, 1080)
+                        .setForceHighestSupportedBitrate(false)
                 }
             )
         }
@@ -177,7 +176,7 @@ class TrailerPlayerPool @Inject constructor(
             .setTrackSelector(trackSelector)
             .setBandwidthMeter(
                 DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(if (is1GbMode) 2_500_000L else 50_000_000L)
+                    .setInitialBitrateEstimate(if (is1GbMode) 3_500_000L else 8_000_000L)
                     .build()
             )
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)

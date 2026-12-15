@@ -10,6 +10,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
@@ -50,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.focusGroup
@@ -473,17 +477,107 @@ fun KeyboardSearchScreen(
                     searchViewModel.onEvent(SearchEvent.SubmitSearch)
                 }
             )
-            val header = when {
-                showingKeyword != null -> showingKeyword.label
-                showingResults -> "“$trimmedQuery”"
-                state.usesTmdb -> stringResource(R.string.search_kb_trending_today)
-                else -> stringResource(R.string.search_kb_popular)
+            // Top filter pills (All / Movies / TV Shows) + 12-hour clock
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(
+                        BrowseMediaMode.ALL to "All",
+                        BrowseMediaMode.MOVIES to "Movies",
+                        BrowseMediaMode.SHOWS to "TV Shows"
+                    ).forEach { (mode, label) ->
+                        BrowsePill(
+                            text = label,
+                            selected = state.resultFilter == mode,
+                            onClick = { viewModel.setResultFilter(mode) }
+                        )
+                    }
+                }
+                val clockText = remember {
+                    java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+                }
+                Text(
+                    text = clockText,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = NuvioTheme.colors.TextSecondary
+                )
             }
-            BrowseHeader(
-                title = null,
-                subtitle = header,
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 4.dp)
-            )
+
+            // TOP RESULT horizontal hero card when searching
+            val topResult = if (showingResults) gridItems.firstOrNull() else null
+            if (topResult != null) {
+                Text(
+                    text = "TOP RESULT",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = NuvioTheme.colors.TextSecondary,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                )
+                SearchTopResultCard(
+                    item = topResult,
+                    onClick = {
+                        searchViewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
+                        onNavigateToDetail(topResult.id, topResult.apiType, topResult.sourceAddonBaseUrl)
+                    },
+                    onFocused = {
+                        gridHasFocus = true
+                        viewModel.onItemFocused(0, topResult)
+                    },
+                    onLeftKey = { backToKeyboard() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 4.dp, bottom = 8.dp)
+                )
+            }
+
+            // PEOPLE circular avatar row when searching
+            if (showingResults && state.people.isNotEmpty()) {
+                Text(
+                    text = "PEOPLE",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = NuvioTheme.colors.TextSecondary,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    state.people.forEach { person ->
+                        SearchPersonChip(
+                            person = person,
+                            onClick = {
+                                viewModel.selectKeyword(null)
+                                setQuery(person.name)
+                                searchViewModel.onEvent(SearchEvent.SubmitSearch)
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (!showingResults) {
+                val header = when {
+                    showingKeyword != null -> showingKeyword.label
+                    state.usesTmdb -> stringResource(R.string.search_kb_trending_today)
+                    else -> stringResource(R.string.search_kb_popular)
+                }
+                BrowseHeader(
+                    title = null,
+                    subtitle = header,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 4.dp)
+                )
+            }
             val browseFailed = !showingResults && state.browseError && state.browseItems.isEmpty()
             if (browseFailed) {
                 Column(modifier = Modifier.padding(start = 4.dp, top = NuvioTheme.spacing.xl)) {
@@ -832,5 +926,157 @@ private fun Modifier.glassKey(shape: Shape, focused: Boolean): Modifier = drawWi
     onDrawBehind {
         drawOutline(outline, body)
         drawOutline(outline, rim, style = stroke)
+    }
+}
+
+
+@Composable
+private fun SearchTopResultCard(
+    item: com.nuvio.tv.domain.model.MetaPreview,
+    onClick: () -> Unit,
+    onFocused: () -> Unit,
+    onLeftKey: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val thumbUrl = item.backdropUrl ?: item.background ?: item.poster
+    val typeLabel = if (item.apiType.equals("series", ignoreCase = true) || item.apiType.equals("tv", ignoreCase = true)) "TV Show" else "Movie"
+    val metaLine = listOfNotNull(
+        typeLabel,
+        item.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    ).joinToString(" · ")
+
+    Row(
+        modifier = modifier
+            .height(82.dp)
+            .clip(shape)
+            .background(if (focused) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.06f))
+            .border(
+                width = if (focused) 1.5.dp else 1.dp,
+                color = if (focused) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
+                shape = shape
+            )
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (native.action == AndroidKeyEvent.ACTION_DOWN && native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT) {
+                    onLeftKey()
+                    true
+                } else {
+                    false
+                }
+            }
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(118.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+        ) {
+            if (!thumbUrl.isNullOrBlank()) {
+                coil3.compose.AsyncImage(
+                    model = remember(thumbUrl) { coil3.request.ImageRequest.Builder(context).data(thumbUrl).build() },
+                    contentDescription = item.name,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            item.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { year ->
+                Text(
+                    text = year,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NuvioTheme.colors.TextSecondary,
+                    maxLines = 1
+                )
+            }
+            if (metaLine.isNotBlank()) {
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NuvioTheme.colors.TextSecondary.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchPersonChip(
+    person: com.nuvio.tv.core.browse.SearchPersonResult,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (focused) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.07f))
+            .border(
+                width = if (focused) 1.dp else 0.75.dp,
+                color = if (focused) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
+                shape = shape
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color.White.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!person.profileUrl.isNullOrBlank()) {
+                coil3.compose.AsyncImage(
+                    model = remember(person.profileUrl) { coil3.request.ImageRequest.Builder(context).data(person.profileUrl).build() },
+                    contentDescription = person.name,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.Person,
+                    contentDescription = person.name,
+                    tint = Color.White.copy(alpha = 0.75f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+        Text(
+            text = person.name,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

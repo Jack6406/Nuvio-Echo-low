@@ -46,7 +46,8 @@ class PosterOptionsController @Inject constructor(
     private val watchProgressRepository: WatchProgressRepository,
     private val metaRepository: MetaRepository,
     private val watchedSeriesStateHolder: WatchedSeriesStateHolder,
-    private val tmdbService: TmdbService
+    private val tmdbService: TmdbService,
+    private val mdbListRepository: com.nuvio.tv.data.repository.MDBListRepository
 ) {
     private val _state = MutableStateFlow(PosterOptionsState())
     val state: StateFlow<PosterOptionsState> = _state.asStateFlow()
@@ -160,10 +161,25 @@ class PosterOptionsController @Inject constructor(
                     isInLibrary = initialIsInLibrary,
                     isWatched = initialIsWatched,
                     isLibraryPending = false,
-                    isWatchedPending = false
+                    isWatchedPending = false,
+                    imdbRating = canonical.imdbRating?.toDouble(),
+                    letterboxdRating = null,
+                    rottenTomatoesRating = null
                 )
             }
             targetFlow.value = canonical
+            val ratings = runCatching {
+                mdbListRepository.getAllRatingsForItem(canonical.id, canonical.apiType)
+            }.getOrNull()
+            if (ratings != null && _state.value.target?.id == canonical.id) {
+                _state.update { current ->
+                    current.copy(
+                        imdbRating = ratings.imdb ?: current.imdbRating,
+                        letterboxdRating = ratings.letterboxd,
+                        rottenTomatoesRating = ratings.tomatoes
+                    )
+                }
+            }
         }
     }
 

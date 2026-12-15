@@ -50,7 +50,11 @@ fun PosterOptionsDialog(
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
     onToggleWatched: () -> Unit,
-    image: String? = null
+    image: String? = null,
+    logoUrl: String? = null,
+    imdbRating: Double? = null,
+    letterboxdRating: Double? = null,
+    rottenTomatoesRating: Double? = null
 ) {
     val libraryLabel = if (showManageLists) {
         stringResource(R.string.library_manage_lists)
@@ -84,8 +88,13 @@ fun PosterOptionsDialog(
     )
     com.nuvio.tv.ui.newlook.NewLookOptionsMenu(
         title = title,
-        subtitle = stringResource(R.string.home_poster_dialog_subtitle),
+        subtitle = null,
         image = image,
+        logoUrl = logoUrl,
+        imdbRating = imdbRating,
+        letterboxdRating = letterboxdRating,
+        rottenTomatoesRating = rottenTomatoesRating,
+        isSeries = isSeries,
         options = options,
         onDismiss = onDismiss
     )
@@ -188,6 +197,10 @@ fun PosterOptionsHost(
         PosterOptionsDialog(
             title = target.name,
             image = target.background ?: target.poster,
+            logoUrl = target.logo,
+            imdbRating = state.imdbRating ?: target.imdbRating?.toDouble(),
+            letterboxdRating = state.letterboxdRating,
+            rottenTomatoesRating = state.rottenTomatoesRating,
             isInLibrary = state.isInLibrary,
             isLibraryPending = state.isLibraryPending,
             showManageLists = state.librarySourceMode != LibrarySourceMode.LOCAL,

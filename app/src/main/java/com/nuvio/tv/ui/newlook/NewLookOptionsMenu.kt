@@ -74,6 +74,11 @@ internal fun NewLookOptionsMenu(
     options: List<NewLookOption>,
     onDismiss: () -> Unit,
     image: String? = null,
+    logoUrl: String? = null,
+    imdbRating: Double? = null,
+    letterboxdRating: Double? = null,
+    rottenTomatoesRating: Double? = null,
+    isSeries: Boolean = false,
     initialIndex: Int = 0,
     contentKey: Any? = null
 ) {
@@ -123,29 +128,77 @@ internal fun NewLookOptionsMenu(
                                     .background(Brush.verticalGradient(0.50f to Color.Transparent, 1f to Color(0xCC0A0D14)))
                             )
                         }
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(glass.captionBg)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = title,
-                                color = glass.primaryText,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (!subtitle.isNullOrBlank()) {
-                                Text(
-                                    text = subtitle,
-                                    color = glass.secondaryText,
-                                    fontSize = 11.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                            var logoFailed by remember(logoUrl) { mutableStateOf(false) }
+                            if (!logoUrl.isNullOrBlank() && !logoFailed) {
+                                AsyncImage(
+                                    model = remember(logoUrl) { ImageRequest.Builder(context).data(logoUrl).build() },
+                                    contentDescription = title,
+                                    contentScale = ContentScale.Fit,
+                                    alignment = Alignment.CenterStart,
+                                    onError = { logoFailed = true },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(34.dp)
                                 )
+                            } else {
+                                Text(
+                                    text = title,
+                                    color = glass.primaryText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            val hasRatings = imdbRating != null ||
+                                (!isSeries && letterboxdRating != null) ||
+                                (isSeries && rottenTomatoesRating != null)
+                            if (hasRatings) {
+                                Column(
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    imdbRating?.takeIf { it > 0.0 }?.let { score ->
+                                        Text(
+                                            text = "IMDb ${String.format(java.util.Locale.US, "%.1f", score)}",
+                                            color = Color(0xFFF5C518),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    if (!isSeries) {
+                                        letterboxdRating?.takeIf { it > 0.0 }?.let { score ->
+                                            Text(
+                                                text = "LB ${String.format(java.util.Locale.US, "%.1f", score)}",
+                                                color = Color(0xFF00E054),
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    } else {
+                                        rottenTomatoesRating?.takeIf { it > 0.0 }?.let { score ->
+                                            Text(
+                                                text = "RT ${score.toInt()}%",
+                                                color = Color(0xFFFA320A),
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

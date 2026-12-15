@@ -88,10 +88,37 @@ fun ContinueWatchingOptionsDialog(
         is ContinueWatchingItem.NextUp -> item.info.thumbnail ?: item.info.backdrop ?: item.info.poster
     }
     val image = CustomBackdropStore.resolve(contentId, defaultImage)
+    val logoUrl = when (item) {
+        is ContinueWatchingItem.InProgress -> item.progress.logo
+        is ContinueWatchingItem.NextUp -> item.info.logo
+    }
+    val isSeries = when (item) {
+        is ContinueWatchingItem.InProgress ->
+            item.progress.contentType.equals("series", ignoreCase = true) ||
+                item.progress.contentType.equals("tv", ignoreCase = true)
+        is ContinueWatchingItem.NextUp -> true
+    }
+    val imdbRating = when (item) {
+        is ContinueWatchingItem.InProgress -> item.mdbListRatings?.imdb ?: item.episodeImdbRating?.toDouble()
+        is ContinueWatchingItem.NextUp -> item.info.imdbRating?.toDouble()
+    }
+    val letterboxdRating = when (item) {
+        is ContinueWatchingItem.InProgress -> item.mdbListRatings?.letterboxd
+        is ContinueWatchingItem.NextUp -> null
+    }
+    val rottenTomatoesRating = when (item) {
+        is ContinueWatchingItem.InProgress -> item.mdbListRatings?.tomatoes
+        is ContinueWatchingItem.NextUp -> null
+    }
     NewLookOptionsMenu(
         title = title,
-        subtitle = stringResource(R.string.cw_dialog_subtitle),
+        subtitle = null,
         image = image,
+        logoUrl = logoUrl,
+        imdbRating = imdbRating,
+        letterboxdRating = letterboxdRating,
+        rottenTomatoesRating = rottenTomatoesRating,
+        isSeries = isSeries,
         options = listOfNotNull(
             NewLookOption(stringResource(R.string.cw_action_go_to_details), onClick = onDetails),
             if (showPlayManually && isPlayEnabled) NewLookOption(stringResource(R.string.play_manually), onClick = onPlayManually) else null,

@@ -46,15 +46,15 @@ fun InLibraryBadge(modifier: Modifier = Modifier) {
         modifier = modifier
             .size(22.dp)
             .clip(CircleShape)
-            .background(Color(0xFFE53935))
-            .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape),
+            .background(Color.Black.copy(alpha = 0.56f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.Filled.Bookmark,
             contentDescription = "In Library",
-            tint = Color.White,
-            modifier = Modifier.size(13.dp)
+            tint = Color.White.copy(alpha = 0.88f),
+            modifier = Modifier.size(12.5.dp)
         )
     }
 }

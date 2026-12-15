@@ -214,11 +214,12 @@ class StreamScreenViewModel @Inject constructor(
                         }
                         val updatedAllStreams = updatedAddonStreams.flatMap { it.streams }
                         val currentFilter = state.selectedAddonFilter
-                        val fullFiltered = if (currentFilter == null) {
+                        val rawFiltered = if (currentFilter == null) {
                             updatedAllStreams
                         } else {
                             updatedAllStreams.filter { it.addonName == currentFilter }
                         }
+                        val fullFiltered = com.nuvio.tv.core.streams.TrashGuidesRanker.capAndPromoteBest(rawFiltered, 30)
                         streamFilterFullList = fullFiltered
                         val pageEnd = state.filteredStreams.size
                             .coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
@@ -563,11 +564,12 @@ class StreamScreenViewModel @Inject constructor(
                 }
 
                 val currentFilter = _uiState.value.selectedAddonFilter
-                val fullFiltered = if (currentFilter == null) {
+                val rawFiltered = if (currentFilter == null) {
                     allStreams
                 } else {
                     allStreams.filter { it.addonName == currentFilter }
                 }
+                val fullFiltered = com.nuvio.tv.core.streams.TrashGuidesRanker.capAndPromoteBest(rawFiltered, 30)
                 streamFilterFullList = fullFiltered
                 val currentPageSize = _uiState.value.filteredStreams.size
                 val isFirstLoad = currentPageSize == 0
@@ -670,11 +672,12 @@ class StreamScreenViewModel @Inject constructor(
                                     addonStreams.streams
                                 }
                                 val currentFilter = state.selectedAddonFilter
-                                val fullFiltered = if (currentFilter == null) {
+                                val rawFiltered = if (currentFilter == null) {
                                     updatedAllStreams
                                 } else {
                                     updatedAllStreams.filter { it.addonName == currentFilter }
                                 }
+                                val fullFiltered = com.nuvio.tv.core.streams.TrashGuidesRanker.capAndPromoteBest(rawFiltered, 30)
                                 streamFilterFullList = fullFiltered
                                 val pageEnd = state.filteredStreams.size
                                     .coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
@@ -1177,11 +1180,12 @@ class StreamScreenViewModel @Inject constructor(
             if (state.selectedAddonFilter == addonName) {
                 return@updateUiStateIfChanged state
             }
-            val fullFiltered = if (addonName == null) {
+            val rawFiltered = if (addonName == null) {
                 state.allStreams
             } else {
                 state.allStreams.filter { it.addonName == addonName }
             }
+            val fullFiltered = com.nuvio.tv.core.streams.TrashGuidesRanker.capAndPromoteBest(rawFiltered, 30)
             streamFilterFullList = fullFiltered
             val paginatedStreams = if (fullFiltered.size > STREAM_FILTER_PAGE_SIZE) {
                 fullFiltered.subList(0, STREAM_FILTER_PAGE_SIZE)
@@ -1211,13 +1215,13 @@ class StreamScreenViewModel @Inject constructor(
             playbackConnectionPrewarmer.prewarm(info.url, info.headers)
         }
 
-    /** Warms the connection for the row the user is resting on in the source list. */
-    fun onStreamFocused(stream: Stream) {
-        if (stream.isTorrent() || stream.isExternal()) return
-        playbackConnectionPrewarmer.prewarmAfterDwell(
-            stream.getStreamUrl(),
-            stream.behaviorHints?.proxyHeaders?.request
-        )
+    /**
+     * Intentionally no-op: sending speculative HTTP GET/HEAD requests to Stremio debrid addon
+     * /resolve/ URLs while scrolling triggers phantom TorBox/debrid torrent downloads for every
+     * highlighted row. Connection prewarming runs only after the user clicks a stream.
+     */
+    fun onStreamFocused(@Suppress("UNUSED_PARAMETER") stream: Stream) {
+        // Do not hit stream resolve URLs on focus.
     }
 
     private suspend fun resolveStreamForPlaybackInternal(stream: Stream): StreamPlaybackInfo? {

@@ -465,7 +465,9 @@ private fun EpisodeStreamsView(
                         }
                     }
             ) {
-                val bestStreamIndex = com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.episodeFilteredStreams)
+                val bestStreamIndex = remember(uiState.episodeFilteredStreams) {
+                    com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.episodeFilteredStreams)
+                }
                 itemsIndexed(uiState.episodeFilteredStreams, key = { index, _ ->
                     streamKeys[index]
                 }) { index, stream ->

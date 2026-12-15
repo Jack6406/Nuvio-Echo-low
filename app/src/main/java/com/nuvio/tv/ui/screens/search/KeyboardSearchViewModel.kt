@@ -42,7 +42,8 @@ data class KeyboardSearchUiState(
     val browseVersion: Int = 0,
     /** TMDB's popularity-ranked matches for [rankedForQuery]; orders the addon results. */
     val rankedTitles: List<MetaPreview> = emptyList(),
-    val rankedForQuery: String = ""
+    val rankedForQuery: String = "",
+    val people: List<com.nuvio.tv.core.browse.SearchPersonResult> = emptyList()
 )
 
 /**
@@ -95,11 +96,15 @@ class KeyboardSearchViewModel @Inject constructor(
                     if (it is CancellationException) throw it
                     emptyList()
                 }
-                _uiState.update { it.copy(rankedTitles = ranked, rankedForQuery = trimmed) }
+                val people = runCatching { repository.searchPeople(trimmed) }.getOrElse {
+                    if (it is CancellationException) throw it
+                    emptyList()
+                }
+                _uiState.update { it.copy(rankedTitles = ranked, rankedForQuery = trimmed, people = people) }
             }
         }
         if (trimmed.length < 2) {
-            _uiState.update { it.copy(keywords = defaultKeywords, keywordsForQuery = "") }
+            _uiState.update { it.copy(keywords = defaultKeywords, keywordsForQuery = "", people = emptyList()) }
             return
         }
         keywordJob = viewModelScope.launch {

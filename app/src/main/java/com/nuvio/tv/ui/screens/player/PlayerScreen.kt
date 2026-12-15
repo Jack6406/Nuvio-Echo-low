@@ -2816,11 +2816,8 @@ private fun PlayerControlsOverlay(
                         !it.searching && it.countdownSec == null
                     } != false
 
-                // Left: Standalone Primary Pill Button (▶ Continue / ❚❚ Pause)
+                // Left: Standalone Primary Button (▶ Continue / ❚❚ Pause) — no outer pill
                 Row(
-                    modifier = Modifier
-                        .appleTvFrostedGlass(RoundedCornerShape(999.dp))
-                        .padding(horizontal = 6.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     NuvioLegacyPrimaryPlayButton(
@@ -2836,12 +2833,9 @@ private fun PlayerControlsOverlay(
                     )
                 }
 
-                // Right: All other player action buttons
+                // Right: All other player action buttons — no outer pill
                 Row(
-                    modifier = Modifier
-                        .appleTvFrostedGlass(RoundedCornerShape(999.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // 2. Subtitles (caption box icon)

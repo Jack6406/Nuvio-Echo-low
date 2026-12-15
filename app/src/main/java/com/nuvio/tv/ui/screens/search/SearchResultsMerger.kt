@@ -62,14 +62,24 @@ internal object SearchResultsMerger {
         val addonByTitle = LinkedHashMap<String, MetaPreview>()
         byMatch.forEach { addonByTitle.putIfAbsent(it.titleKey(), it) }
         val used = HashSet<String>()
-        val result = ArrayList<MetaPreview>(byMatch.size + rankedForFilter.size)
+        val combined = ArrayList<MetaPreview>(byMatch.size + rankedForFilter.size)
         rankedForFilter.forEach { tmdbItem ->
             val key = tmdbItem.titleKey()
             if (!used.add(key)) return@forEach
-            result += addonByTitle[key] ?: tmdbItem
+            combined += addonByTitle[key] ?: tmdbItem
         }
-        byMatch.forEach { if (used.add(it.titleKey())) result += it }
-        return result
+        byMatch.forEach { if (used.add(it.titleKey())) combined += it }
+        if (normalizedQuery.isEmpty()) return combined
+        val queryWords = normalizedQuery.split(' ').filter { it.isNotEmpty() }
+        return combined
+            .withIndex()
+            .sortedWith(
+                compareBy(
+                    { matchRank(normalize(it.value.name), normalizedQuery, queryWords) },
+                    { it.index }
+                )
+            )
+            .map { it.value }
     }
 
     private fun MetaPreview.titleKey(): String =

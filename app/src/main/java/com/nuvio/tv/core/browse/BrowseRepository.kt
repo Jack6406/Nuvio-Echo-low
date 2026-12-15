@@ -46,6 +46,13 @@ data class BrowseCursor(val movie: Int?, val tv: Int?, val kitsu: Int? = null) {
 
 data class BrowsePage(val items: List<MetaPreview>, val next: BrowseCursor)
 
+@androidx.compose.runtime.Immutable
+data class SearchPersonResult(
+    val id: Int,
+    val name: String,
+    val profileUrl: String?
+)
+
 /**
  * Feeds the Genres tab and the keyboard search screen. TMDB drives everything when the build has
  * an API key (genres, keywords, latest, most rated, trending). Without one it falls back to
@@ -196,6 +203,25 @@ class BrowseRepository @Inject constructor(
         }.distinctBy { it.id }
         synchronized(titleSearchCache) { titleSearchCache[cacheKey] = items }
         items
+    }
+
+    /** People matching [text] from TMDB multi-search, for the Search screen's People row. */
+    suspend fun searchPeople(text: String, limit: Int = 8): List<SearchPersonResult> = withContext(Dispatchers.IO) {
+        val query = text.trim()
+        if (!hasTmdb || query.length < 2) return@withContext emptyList()
+        val body = runCatching { tmdbApi.searchMulti(apiKey, query, language, 1).body() }.getOrNull()
+            ?: return@withContext emptyList()
+        body.results.orEmpty()
+            .filter { it.mediaType == "person" && !it.name.isNullOrBlank() }
+            .distinctBy { it.id }
+            .take(limit)
+            .map { person ->
+                SearchPersonResult(
+                    id = person.id,
+                    name = person.name.orEmpty().trim(),
+                    profileUrl = person.profilePath?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w185$it" }
+                )
+            }
     }
 
     /** TMDB keywords matching [text], best matches first. */

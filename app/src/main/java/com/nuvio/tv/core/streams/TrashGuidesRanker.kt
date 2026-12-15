@@ -154,4 +154,70 @@ object TrashGuidesRanker {
         }
         return bestIdx
     }
+
+    private fun resolutionBucket(stream: Stream): Int {
+        if (stream.qualityValue >= 2160) return 2160
+        if (stream.qualityValue >= 1080) return 1080
+        if (stream.qualityValue >= 720) return 720
+        val text = buildString {
+            stream.name?.let { append(it).append(' ') }
+            stream.title?.let { append(it).append(' ') }
+            stream.description?.let { append(it).append(' ') }
+            stream.quality?.let { append(it).append(' ') }
+        }
+        return when {
+            RES_4K_REGEX.containsMatchIn(text) -> 2160
+            RES_1080_REGEX.containsMatchIn(text) -> 1080
+            RES_720_REGEX.containsMatchIn(text) -> 720
+            else -> 0
+        }
+    }
+
+    /**
+     * Caps [streams] to at most [maxPerResolution] highest-scoring releases per resolution tier
+     * (4K, 1080p, 720p, Other) to prevent UI/RAM slowdown when addons return 500+ links,
+     * and promotes the single highest-scoring BEST stream to index 0.
+     */
+    fun capAndPromoteBest(streams: List<Stream>, maxPerResolution: Int = 30): List<Stream> {
+        if (streams.size <= 1) return streams
+        val scored = streams.mapIndexed { idx, stream ->
+            Triple(stream, score(stream), idx)
+        }
+        val capped = if (streams.size > maxPerResolution) {
+            val buckets = LinkedHashMap<Int, MutableList<Triple<Stream, Int, Int>>>()
+            for (entry in scored) {
+                val b = resolutionBucket(entry.first)
+                buckets.getOrPut(b) { ArrayList() }.add(entry)
+            }
+            val keptIndices = HashSet<Int>(maxPerResolution * buckets.size)
+            for (list in buckets.values) {
+                if (list.size <= maxPerResolution) {
+                    for (e in list) keptIndices.add(e.third)
+                } else {
+                    list.sortedWith(compareByDescending<Triple<Stream, Int, Int>> { it.second }.thenBy { it.third })
+                        .take(maxPerResolution)
+                        .forEach { keptIndices.add(it.third) }
+                }
+            }
+            scored.filter { it.third in keptIndices }
+        } else {
+            scored
+        }
+        if (capped.isEmpty()) return emptyList()
+        var bestPos = 0
+        var bestScore = Int.MIN_VALUE
+        for (i in capped.indices) {
+            if (capped[i].second > bestScore) {
+                bestScore = capped[i].second
+                bestPos = i
+            }
+        }
+        if (bestPos == 0) return capped.map { it.first }
+        val result = ArrayList<Stream>(capped.size)
+        result.add(capped[bestPos].first)
+        for (i in capped.indices) {
+            if (i != bestPos) result.add(capped[i].first)
+        }
+        return result
+    }
 }

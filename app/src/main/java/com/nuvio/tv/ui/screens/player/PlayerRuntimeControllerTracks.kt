@@ -1619,8 +1619,17 @@ internal fun PlayerRuntimeController.tryAutoSelectPreferredSubtitleFromAvailable
         }
         val isPrimarySatisfied = primaryTarget != null && currentSelectedLang != null &&
             PlayerSubtitleUtils.matchesLanguageCode(currentSelectedLang, primaryTarget)
-        val hasBetterAddonMatch = !isPrimarySatisfied && primaryTarget != null &&
-            state.addonSubtitles.any { PlayerSubtitleUtils.matchesLanguageCode(it.lang, primaryTarget) }
+        val preferAddonUpgrade = state.subtitleStyle.preferAddonSubtitlesFirst &&
+            !state.subtitleStyle.useForcedSubtitles &&
+            !isUserExplicitSubtitleSelection &&
+            state.selectedAddonSubtitle == null &&
+            preferredTargets.any { target ->
+                state.addonSubtitles.any { PlayerSubtitleUtils.matchesLanguageCode(it.lang, target) }
+            }
+        val hasBetterAddonMatch = preferAddonUpgrade || (
+            !isPrimarySatisfied && primaryTarget != null &&
+                state.addonSubtitles.any { PlayerSubtitleUtils.matchesLanguageCode(it.lang, primaryTarget) }
+            )
 
         if (!hasBetterAddonMatch) return
     }

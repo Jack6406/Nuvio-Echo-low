@@ -734,7 +734,8 @@ data class TmdbDiscoverResult(
     @Json(name = "media_type") val mediaType: String? = null,
     @Json(name = "original_language") val originalLanguage: String? = null,
     @Json(name = "adult") val adult: Boolean? = null,
-    @Json(name = "genre_ids") val genreIds: List<Int>? = null
+    @Json(name = "genre_ids") val genreIds: List<Int>? = null,
+    @Json(name = "profile_path") val profilePath: String? = null
 )
 
 @JsonClass(generateAdapter = true)

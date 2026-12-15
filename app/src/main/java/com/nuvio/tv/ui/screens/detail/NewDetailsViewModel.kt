@@ -89,6 +89,7 @@ class NewDetailsViewModel @Inject constructor(
     private val tmdbSettingsDataStore: TmdbSettingsDataStore,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
     private val streamRepository: com.nuvio.tv.domain.repository.StreamRepository,
+    private val streamPrefetcher: com.nuvio.tv.core.streams.StreamPrefetcher,
     private val streamBadgePresentation: com.nuvio.tv.core.streams.StreamBadgePresentation,
     private val mdbListRepository: com.nuvio.tv.data.repository.MDBListRepository,
     savedStateHandle: SavedStateHandle
@@ -100,6 +101,14 @@ class NewDetailsViewModel @Inject constructor(
     private var preselectedStreamJob: kotlinx.coroutines.Job? = null
     private val itemId: String? = savedStateHandle["itemId"]
     private val itemType: String? = savedStateHandle["itemType"]
+
+    init {
+        val id = itemId
+        val type = itemType
+        if (!id.isNullOrBlank() && type.equals("movie", ignoreCase = true)) {
+            streamPrefetcher.prefetchOnOpen(type, id)
+        }
+    }
 
     val ratings: StateFlow<TitleRatings> = ratingsStore.ratings
         .stateIn(viewModelScope, SharingStarted.Eagerly, TitleRatings())
