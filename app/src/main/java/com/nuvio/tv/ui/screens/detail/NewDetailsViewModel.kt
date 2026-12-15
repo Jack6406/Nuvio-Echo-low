@@ -105,7 +105,7 @@ class NewDetailsViewModel @Inject constructor(
     init {
         val id = itemId
         val type = itemType
-        if (!id.isNullOrBlank() && type.equals("movie", ignoreCase = true)) {
+        if (!id.isNullOrBlank() && !type.isNullOrBlank() && type.equals("movie", ignoreCase = true)) {
             streamPrefetcher.prefetchOnOpen(type, id)
         }
     }

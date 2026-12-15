@@ -406,6 +406,9 @@ private fun EpisodeStreamsView(
 
         else -> {
             val lastKeyRepeatDispatchRef = remember { java.util.concurrent.atomic.AtomicLong(0L) }
+            val bestStreamIndex = remember(uiState.episodeFilteredStreams) {
+                com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.episodeFilteredStreams)
+            }
 
             LazyColumn(
                 state = streamListState,
@@ -465,9 +468,6 @@ private fun EpisodeStreamsView(
                         }
                     }
             ) {
-                val bestStreamIndex = remember(uiState.episodeFilteredStreams) {
-                    com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.episodeFilteredStreams)
-                }
                 itemsIndexed(uiState.episodeFilteredStreams, key = { index, _ ->
                     streamKeys[index]
                 }) { index, stream ->

@@ -389,6 +389,10 @@ internal fun StreamSourcesSidePanel(
                         }
                     }
 
+                    val bestStreamIndex = remember(uiState.sourceFilteredStreams) {
+                        com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.sourceFilteredStreams)
+                    }
+
                     LazyColumn(
                         state = streamListState,
                         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
@@ -460,9 +464,6 @@ internal fun StreamSourcesSidePanel(
                             }
                     ) {
                         val runtimeMinutes: Int? = (durationMs / 60_000L).toInt().takeIf { it > 0 }
-                        val bestStreamIndex = remember(uiState.sourceFilteredStreams) {
-                            com.nuvio.tv.core.streams.TrashGuidesRanker.bestIndex(uiState.sourceFilteredStreams)
-                        }
                         itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
                             streamKeys[index]
                         }) { index, stream ->
