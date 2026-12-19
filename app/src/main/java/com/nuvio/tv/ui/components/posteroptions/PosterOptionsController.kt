@@ -162,12 +162,25 @@ class PosterOptionsController @Inject constructor(
                     isWatched = initialIsWatched,
                     isLibraryPending = false,
                     isWatchedPending = false,
+                    resolvedLogoUrl = canonical.logo?.takeIf { it.isNotBlank() },
                     imdbRating = canonical.imdbRating?.toDouble(),
                     letterboxdRating = null,
                     rottenTomatoesRating = null
                 )
             }
             targetFlow.value = canonical
+            if (canonical.logo.isNullOrBlank()) {
+                launchScope.launch {
+                    val fetchedLogo = runCatching {
+                        tmdbService.fetchClearLogo(canonical.id, canonical.apiType)
+                    }.getOrNull()
+                    if (!fetchedLogo.isNullOrBlank() && _state.value.target?.id == canonical.id) {
+                        _state.update { current ->
+                            current.copy(resolvedLogoUrl = fetchedLogo)
+                        }
+                    }
+                }
+            }
             val ratings = runCatching {
                 mdbListRepository.getAllRatingsForItem(canonical.id, canonical.apiType)
             }.getOrNull()

@@ -29,6 +29,9 @@ class TmdbService @Inject constructor(
     // Cache: TMDB ID -> IMDB ID (keyed by "$tmdbId:$mediaType")
     private val tmdbToImdbCache = ConcurrentHashMap<String, String>()
 
+    // Cache: "$id:$mediaType" -> ClearLogo URL (empty string = negative cache)
+    private val clearLogoCache = ConcurrentHashMap<String, String>()
+
     private val imdbToTmdbInFlight = ConcurrentHashMap<String, CompletableDeferred<Int?>>()
     private val tmdbToImdbInFlight = ConcurrentHashMap<String, CompletableDeferred<String?>>()
     
@@ -264,6 +267,7 @@ class TmdbService @Inject constructor(
         tmdbToImdbCache.clear()
         imdbToTmdbInFlight.clear()
         tmdbToImdbInFlight.clear()
+        clearLogoCache.clear()
         Log.d(TAG, "Cache cleared")
     }
     
@@ -304,6 +308,72 @@ class TmdbService @Inject constructor(
                     runtimeMinutes = body.runtime
                 )
             }.getOrNull()
+        }
+
+    /**
+     * Fetches a ClearLogo URL for an IMDB ("tt...") or TMDB ID via TMDB images API,
+     * falling back to Metahub when an IMDB ID is available. Cached in memory.
+     */
+    suspend fun fetchClearLogo(id: String, mediaType: String): String? =
+        withContext(Dispatchers.IO) {
+            val trimmed = id.trim()
+            if (trimmed.isEmpty()) return@withContext null
+            val normalizedType = normalizeMediaType(mediaType)
+            val cacheKey = "$trimmed:$normalizedType"
+            clearLogoCache[cacheKey]?.let { cached ->
+                return@withContext cached.ifEmpty { null }
+            }
+
+            val isImdb = trimmed.startsWith("tt")
+            val tmdbId = when {
+                isImdb -> imdbToTmdb(trimmed, normalizedType)
+                trimmed.startsWith("tmdb:") -> trimmed.substringAfter("tmdb:").toIntOrNull()
+                else -> trimmed.toIntOrNull()
+            }
+
+            val tmdbLogo = if (tmdbId != null) {
+                runCatching {
+                    val response = if (normalizedType == "movie") {
+                        tmdbApi.getMovieImages(tmdbId, TMDB_API_KEY, "en,null")
+                    } else {
+                        tmdbApi.getTvImages(tmdbId, TMDB_API_KEY, "en,null")
+                    }
+                    val logos = response.body()?.logos.orEmpty()
+                        .filter { !it.filePath.isNullOrBlank() }
+                    val preferred = logos
+                        .filter { it.iso6391.equals("en", ignoreCase = true) }
+                        .ifEmpty { logos }
+                        .maxWithOrNull(
+                            compareBy<com.nuvio.tv.data.remote.api.TmdbImage>(
+                                { !(it.filePath?.endsWith(".svg", ignoreCase = true) ?: false) },
+                                { it.voteAverage ?: 0.0 },
+                                { it.voteCount ?: 0 }
+                            )
+                        )
+                    preferred?.filePath?.let { path ->
+                        val normalizedPath = if (path.endsWith(".svg", ignoreCase = true)) {
+                            path.removeSuffix(".svg") + ".png"
+                        } else {
+                            path
+                        }
+                        "https://image.tmdb.org/t/p/w500$normalizedPath"
+                    }
+                }.getOrNull()
+            } else {
+                null
+            }
+
+            val resolved = tmdbLogo ?: if (isImdb) {
+                "https://images.metahub.space/logo/medium/$trimmed/img"
+            } else {
+                null
+            }
+
+            if (clearLogoCache.size > 400) {
+                clearLogoCache.clear()
+            }
+            clearLogoCache[cacheKey] = resolved.orEmpty()
+            resolved
         }
 }
 

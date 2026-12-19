@@ -148,18 +148,15 @@ object AutoPlayPreferences {
     }
 
     /**
-     * Ranks [streams] using a hardware-aware "Best 1080p" profile tuned for
-     * Amazon Fire TV Stick 3rd Gen (1 GB RAM) + XGIMI Elfin Flip (1080p HDR10 projector):
+     * Ranks [streams] using a hardware-aware "Best 4K HDR10" profile tuned for
+     * Jio Android STB (Amlogic S905X4, 2 GB RAM, 32 GB storage, HW AV1/HEVC) +
+     * XGIMI Elfin Flip (1080p HDR10 projector):
      * 1. Cached Debrid / direct playable HTTP streams always come before uncached/P2P torrents.
-     * 2. Exact 1080p (`StreamQuality.P1080`) comes first, followed by nearest resolution.
-     * 3. Hardware-compatible codecs (HEVC/AVC) & HDR10/SDR come ahead of unsupported AV1, VC-1, or DV-only (Profile 5).
-     * 4. Within cached 1080p streams, scores by Best Match:
-     *    - Optional Smart Auto-Next bonus when bingeGroup or release group matches the previous episode.
-     *    - High-quality size/bitrate curve with a generous high ceiling (movies 8–28 GB top tier, up to 40 GB supported;
-     *      episodes 2–8 GB top tier, up to 14 GB supported).
-     *    - Compatible audio (DD+/EAC3, AC3, AAC) rewarded over lossless-only TrueHD/DTS-HD MA for smooth stereo downmix.
-     *    - Trusted source (BluRay / WEB-DL / Remux over WEBRip / HDTV).
-     * 5. Larger file size breaks equal-score ties.
+     * 2. 4K (`StreamQuality.P2160`) comes first, gracefully falling back to 1080p when no 4K exists.
+     * 3. Native HDR10 / HDR10+ and Hybrid DV+HDR10 are strongly preferred; DV-only (Profile 5) is penalized
+     *    to prevent purple/green tint on HDR10-only displays.
+     * 4. Source tier favors 4K Blu-ray Encodes & 4K WEB-DLs above 4K Remuxes.
+     * 5. Hardware-decoded HEVC and AV1 are both first-class codecs on S905X4 (VC-1 remains penalized).
      */
     fun rank(
         streams: List<Stream>,
@@ -169,11 +166,11 @@ object AutoPlayPreferences {
         isEpisode: Boolean = false
     ): List<Stream> {
         if (streams.isEmpty()) return streams
-        val effectiveSelected = (selected - Pill.SMALLEST.key) + setOf(Pill.Q1080.key, Pill.LARGEST.key)
+        val effectiveSelected = (selected - Pill.SMALLEST.key) + setOf(Pill.Q4K.key, Pill.HDR.key, Pill.LARGEST.key)
         val pills = effectiveSelected.mapNotNull(Pill::of).toSet()
         val nonCamPool = streams.filterNot { CAM.containsMatchIn(text(it)) }
         val pool = nonCamPool.ifEmpty { streams }
-        val targetQualities = listOf(StreamQuality.P1080)
+        val targetQualities = listOf(StreamQuality.P2160)
         val normalizedPrefGroup = preferredReleaseGroup?.trim()?.takeIf { it.isNotEmpty() }
         val normalizedPrefBinge = preferredBingeGroup?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -183,11 +180,11 @@ object AutoPlayPreferences {
                     .thenBy { isUncachedOrDownload(it.value) }
                     .thenBy { distance(StreamQualityParser.parse(it.value), targetQualities) }
                     .thenBy { isLowQuality(it.value) }
-                    .thenBy { isLikelyAv1(it.value) || isLikelyVc1(it.value) }
+                    .thenBy { isLikelyVc1(it.value) }
                     .thenBy { isDolbyVisionOnly(text(it.value)) }
-                    .thenByDescending { StreamQualityParser.parse(it.value) == StreamQuality.P1080 && IMAX_OPEN_MATTE.containsMatchIn(text(it.value)) }
+                    .thenByDescending { StreamQualityParser.parse(it.value) == StreamQuality.P2160 && IMAX_OPEN_MATTE.containsMatchIn(text(it.value)) }
                     .thenByDescending {
-                        best1080pScore(
+                        best4kHdr10Score(
                             stream = it.value,
                             pills = pills,
                             preferredReleaseGroup = normalizedPrefGroup,
@@ -201,8 +198,8 @@ object AutoPlayPreferences {
             .map { it.value }
     }
 
-    /** Hardware-aware Best 1080p score for Fire TV Stick 3rd Gen + XGIMI Elfin Flip 1080p HDR10. */
-    fun best1080pScore(
+    /** Hardware-aware Best 4K HDR10 score for Jio STB (S905X4) + XGIMI Elfin Flip HDR10. */
+    fun best4kHdr10Score(
         stream: Stream,
         pills: Set<Pill> = emptySet(),
         preferredReleaseGroup: String? = null,
@@ -212,9 +209,13 @@ object AutoPlayPreferences {
         var score = 0
         val rawText = text(stream)
         val quality = StreamQualityParser.parse(stream)
-        if (quality == StreamQuality.P1080) score += 1000
-        if (quality == StreamQuality.P1080 && IMAX_OPEN_MATTE.containsMatchIn(rawText)) {
-            score += 650
+        when (quality) {
+            StreamQuality.P2160 -> score += 1200
+            StreamQuality.P1080 -> score += 700
+            else -> Unit
+        }
+        if (quality == StreamQuality.P2160 && IMAX_OPEN_MATTE.containsMatchIn(rawText)) {
+            score += 400
         }
 
         // 1. Smart "Same Release Group" Auto-Next bonus
@@ -231,22 +232,22 @@ object AutoPlayPreferences {
             }
         }
 
-        // 2. Codec compatibility (Fire TV Stick 3rd Gen: HEVC & AVC hardware decoded; no AV1 hardware decode)
+        // 2. Codec compatibility (Amlogic S905X4: HEVC, AV1, and AVC all hardware decoded)
         when {
-            AV1.containsMatchIn(rawText) -> score -= 300
             VC1.containsMatchIn(rawText) -> score -= 280
             HEVC.containsMatchIn(rawText) -> score += 60
-            AVC.containsMatchIn(rawText) -> score += 50
+            AV1.containsMatchIn(rawText) -> score += 55
+            AVC.containsMatchIn(rawText) -> score += 40
         }
 
-        // 3. Dynamic range (XGIMI Elfin Flip: 1080p HDR10 + SDR; no Dolby Vision)
+        // 3. Dynamic range (XGIMI Elfin Flip: HDR10 supported; no Dolby Vision Profile 5)
         val hasDv = DOLBY_VISION.containsMatchIn(rawText)
         val hasHdr10 = HDR10_FALLBACK.containsMatchIn(rawText)
         when {
-            hasDv && !hasHdr10 -> score -= 240 // DV Profile 5 causes purple/green tint on Elfin Flip
-            hasHdr10 && !hasDv -> score += 45  // Native HDR10 supported cleanly
-            hasDv && hasHdr10 -> score += 25   // Hybrid DV+HDR10 falls back to HDR10
-            else -> score += 35                // Clean SDR
+            hasDv && !hasHdr10 -> score -= 400 // DV Profile 5 causes purple/green tint on Elfin Flip
+            hasHdr10 && !hasDv -> score += 220 // Native HDR10 / HDR10+ top priority
+            hasDv && hasHdr10 -> score += 190  // Hybrid DV+HDR10 cleanly falls back to HDR10 layer
+            else -> score += 55                // Clean SDR fallback
         }
 
         // 4. Audio compatibility (projector speakers / Bluetooth earbuds stereo downmix)
@@ -255,36 +256,45 @@ object AutoPlayPreferences {
         when {
             DDP_EAC3.containsMatchIn(rawText) -> score += 45
             hasCompatibleAudio -> score += 35
-            hasLosslessAudio -> score -= 30 // Lossless-only TrueHD/DTS-HD MA adds software decode overhead
+            hasLosslessAudio -> score -= 15 // S905X4 handles software downmix cleanly, slight preference for DD+
         }
 
-        // 5. Source pedigree
+        // 5. Source pedigree: 4K Blu-ray Encode & WEB-DL sit cleanly ABOVE 4K Remux
         when {
-            BLURAY.containsMatchIn(rawText) && !REMUX.containsMatchIn(rawText) -> score += 55
-            WEB_DL.containsMatchIn(rawText) -> score += 50
-            REMUX.containsMatchIn(rawText) -> score += 45
-            WEB.containsMatchIn(rawText) -> score += 20
+            BLURAY.containsMatchIn(rawText) && !REMUX.containsMatchIn(rawText) -> score += 180
+            WEB_DL.containsMatchIn(rawText) -> score += 165
+            REMUX.containsMatchIn(rawText) -> score += 95
+            WEB.containsMatchIn(rawText) -> score += 45
         }
 
-        // 6. High-quality file size curve (higher movie ceiling per user preference)
+        // 6. High-quality 4K / 1080p file size curve (sweet spot for 4K BluRay encodes & WEB-DLs)
         val bytes = sizeOf(stream)
         if (bytes != null && bytes > 0L) {
             val gb = bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
             score += if (isEpisode) {
                 when {
-                    gb in 2.0..8.0 -> 120 + ((gb - 2.0) / 6.0 * 35.0).toInt()
-                    gb > 8.0 && gb <= 14.0 -> 115
-                    gb in 1.0..2.0 -> 90
-                    gb > 14.0 -> 70
-                    gb in 0.45..1.0 -> 45
+                    gb in 3.0..12.0 -> 130 + ((gb - 3.0) / 9.0 * 30.0).toInt()
+                    gb > 12.0 && gb <= 20.0 -> 115
+                    gb in 1.5..3.0 -> 95
+                    gb > 20.0 -> 70
+                    gb in 0.6..1.5 -> 50
+                    else -> -40
+                }
+            } else if (quality == StreamQuality.P2160) {
+                when {
+                    gb in 12.0..35.0 -> 140 + ((gb - 12.0) / 23.0 * 35.0).toInt()
+                    gb > 35.0 && gb <= 55.0 -> 120
+                    gb in 6.0..12.0 -> 105
+                    gb > 55.0 -> 75
+                    gb in 3.0..6.0 -> 55
                     else -> -40
                 }
             } else {
                 when {
-                    gb in 8.0..28.0 -> 120 + ((gb - 8.0) / 20.0 * 45.0).toInt()
-                    gb > 28.0 && gb <= 40.0 -> 130
+                    gb in 8.0..28.0 -> 120 + ((gb - 8.0) / 20.0 * 35.0).toInt()
+                    gb > 28.0 && gb <= 40.0 -> 110
                     gb in 4.0..8.0 -> 95
-                    gb > 40.0 -> 80
+                    gb > 40.0 -> 75
                     gb in 2.0..4.0 -> 55
                     gb in 1.2..2.0 -> 20
                     else -> -40
@@ -302,10 +312,20 @@ object AutoPlayPreferences {
         return score
     }
 
+    /** Backwards-compatible alias for callers expecting [best1080pScore]. */
+    fun best1080pScore(
+        stream: Stream,
+        pills: Set<Pill> = emptySet(),
+        preferredReleaseGroup: String? = null,
+        preferredBingeGroup: String? = null,
+        isEpisode: Boolean = false
+    ): Int = best4kHdr10Score(stream, pills, preferredReleaseGroup, preferredBingeGroup, isEpisode)
+
     /** Whether [stream] matches every picked group but size (for preparing debrid sources ahead). */
     fun matches(stream: Stream, selected: Set<String>): Boolean {
         if (CAM.containsMatchIn(text(stream))) return false
-        return StreamQualityParser.parse(stream) == StreamQuality.P1080
+        val q = StreamQualityParser.parse(stream)
+        return q == StreamQuality.P2160 || q == StreamQuality.P1080
     }
 
     private fun distance(quality: StreamQuality?, picked: List<StreamQuality>): Int {

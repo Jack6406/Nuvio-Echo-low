@@ -81,52 +81,56 @@ object TrashGuidesRanker {
         if (CAM_REGEX.containsMatchIn(text)) total -= 1500
         if (HARDCODED_REGEX.containsMatchIn(text)) total -= 400
 
-        // 3. Resolution
+        // 3. Resolution (4K prioritized for Jio STB S905X4, graceful 1080p fallback)
         total += when {
-            stream.qualityValue >= 2160 || RES_4K_REGEX.containsMatchIn(text) -> 220
+            stream.qualityValue >= 2160 || RES_4K_REGEX.containsMatchIn(text) -> 360
             stream.qualityValue >= 1080 || RES_1080_REGEX.containsMatchIn(text) -> 180
             stream.qualityValue >= 720 || RES_720_REGEX.containsMatchIn(text) -> 80
             RES_SD_REGEX.containsMatchIn(text) -> -150
             else -> 0
         }
 
-        // 4. Source tier
+        // 4. Source tier (4K Blu-ray Encode & WEB-DL sit cleanly above 4K Remux)
         total += when {
-            REMUX_REGEX.containsMatchIn(text) -> 240
-            BLURAY_REGEX.containsMatchIn(text) -> 190
-            WEBDL_REGEX.containsMatchIn(text) -> 165
-            WEBRIP_REGEX.containsMatchIn(text) -> 120
-            HDTV_REGEX.containsMatchIn(text) -> 60
+            BLURAY_REGEX.containsMatchIn(text) && !REMUX_REGEX.containsMatchIn(text) -> 220
+            WEBDL_REGEX.containsMatchIn(text) -> 200
+            REMUX_REGEX.containsMatchIn(text) -> 120
+            WEBRIP_REGEX.containsMatchIn(text) -> 80
+            HDTV_REGEX.containsMatchIn(text) -> 40
             DVDRIP_REGEX.containsMatchIn(text) -> -100
             else -> 0
         }
 
         // 5. TRaSH release group reputation
-        if (TIER1_BLURAY_GROUPS.containsMatchIn(text)) total += 160
-        else if (TIER1_WEB_GROUPS.containsMatchIn(text)) total += 120
+        if (TIER1_BLURAY_GROUPS.containsMatchIn(text)) total += 150
+        else if (TIER1_WEB_GROUPS.containsMatchIn(text)) total += 130
         if (LOW_QUALITY_GROUPS.containsMatchIn(text)) total -= 220
 
-        // 6. HDR / Dynamic range
+        // 6. HDR / Dynamic range (HDR10 & Hybrid DV+HDR10 prioritized; DV-only Profile 5 penalized)
+        val hasDv = DV_REGEX.containsMatchIn(text)
+        val hasHdr10Plus = HDR10PLUS_REGEX.containsMatchIn(text)
+        val hasHdr = hasHdr10Plus || HDR_REGEX.containsMatchIn(text)
         total += when {
-            DV_REGEX.containsMatchIn(text) -> 55
-            HDR10PLUS_REGEX.containsMatchIn(text) -> 45
-            HDR_REGEX.containsMatchIn(text) -> 35
-            else -> 0
+            hasDv && !hasHdr -> -350
+            hasHdr10Plus && !hasDv -> 160
+            hasHdr && !hasDv -> 145
+            hasDv && hasHdr -> 130
+            else -> 25
         }
         if (TEN_BIT_REGEX.containsMatchIn(text)) total += 15
 
         // 7. Audio
         total += when {
-            LOSSLESS_AUDIO_REGEX.containsMatchIn(text) -> 60
-            DDP_REGEX.containsMatchIn(text) -> 35
+            DDP_REGEX.containsMatchIn(text) -> 45
+            LOSSLESS_AUDIO_REGEX.containsMatchIn(text) -> 35
             DTS_REGEX.containsMatchIn(text) -> 25
             else -> 0
         }
 
-        // 8. Video codec
+        // 8. Video codec (S905X4 hardware decodes HEVC, AV1, and AVC)
         total += when {
-            HEVC_REGEX.containsMatchIn(text) -> 25
-            AV1_REGEX.containsMatchIn(text) -> 20
+            HEVC_REGEX.containsMatchIn(text) -> 35
+            AV1_REGEX.containsMatchIn(text) -> 30
             AVC_REGEX.containsMatchIn(text) -> 15
             else -> 0
         }

@@ -51,6 +51,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.nuvio.tv.R
 import com.nuvio.tv.ui.screens.detail.ignoreHeldSelect
 import com.nuvio.tv.ui.screens.detail.ndClickable
 import kotlinx.coroutines.delay
@@ -166,36 +167,88 @@ internal fun NewLookOptionsMenu(
                             if (hasRatings) {
                                 Column(
                                     horizontalAlignment = Alignment.End,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     imdbRating?.takeIf { it > 0.0 }?.let { score ->
-                                        Text(
-                                            text = "IMDb ${String.format(java.util.Locale.US, "%.1f", score)}",
-                                            color = Color(0xFFF5C518),
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1
-                                        )
-                                    }
-                                    if (!isSeries) {
-                                        letterboxdRating?.takeIf { it > 0.0 }?.let { score ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            AsyncImage(
+                                                model = remember(context) {
+                                                    ImageRequest.Builder(context)
+                                                        .data(R.raw.imdb_logo_2016)
+                                                        .build()
+                                                },
+                                                contentDescription = "IMDb",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .width(22.dp)
+                                                    .height(12.dp)
+                                            )
                                             Text(
-                                                text = "LB ${String.format(java.util.Locale.US, "%.1f", score)}",
-                                                color = Color(0xFF00E054),
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                text = String.format(java.util.Locale.US, "%.1f", score),
+                                                color = Color.White,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1
                                             )
                                         }
+                                    }
+                                    if (!isSeries) {
+                                        letterboxdRating?.takeIf { it > 0.0 }?.let { score ->
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                AsyncImage(
+                                                    model = remember(context) {
+                                                        ImageRequest.Builder(context)
+                                                            .data(R.raw.mdblist_letterboxd)
+                                                            .build()
+                                                    },
+                                                    contentDescription = "Letterboxd",
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = String.format(java.util.Locale.US, "%.1f", score),
+                                                    color = Color.White,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     } else {
                                         rottenTomatoesRating?.takeIf { it > 0.0 }?.let { score ->
-                                            Text(
-                                                text = "RT ${score.toInt()}%",
-                                                color = Color(0xFFFA320A),
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1
-                                            )
+                                            val rtRes = when {
+                                                score >= 75.0 -> R.raw.mdblist_tomatoes_certified
+                                                score >= 60.0 -> R.raw.mdblist_tomatoes
+                                                else -> R.raw.mdblist_tomatoes_rotten
+                                            }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                AsyncImage(
+                                                    model = remember(context, rtRes) {
+                                                        ImageRequest.Builder(context)
+                                                            .data(rtRes)
+                                                            .build()
+                                                    },
+                                                    contentDescription = "Rotten Tomatoes",
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "${score.toInt()}%",
+                                                    color = Color.White,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }

@@ -262,7 +262,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 val totalRamMb = memoryInfo.totalMem / (1024 * 1024)
                 val cachePercent = when {
                     is1GbMode || totalRamMb <= 1400 -> 0.10
-                    totalRamMb <= 2048 -> 0.15
+                    totalRamMb <= 2048 -> 0.18
                     totalRamMb <= 3072 -> 0.20
                     else -> 0.25
                 }
@@ -279,7 +279,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache").toOkioPath())
-                    .maxSizeBytes(if (is1GbMode) 64L * 1024 * 1024 else 200L * 1024 * 1024)
+                    .maxSizeBytes(if (is1GbMode) 64L * 1024 * 1024 else 384L * 1024 * 1024)
                     .build()
             }
             .crossfade(false)

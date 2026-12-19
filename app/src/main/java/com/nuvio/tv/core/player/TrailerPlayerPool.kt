@@ -139,8 +139,8 @@ class TrailerPlayerPool @Inject constructor(
         Log.d(TAG, "Creating shared trailer ExoPlayer instance (is1GbMode=$is1GbMode, forceNative=$forceNative)")
         val loadControlBuilder = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ if (is1GbMode) 10_000 else 15_000,
-                /* maxBufferMs = */ if (is1GbMode) 24_000 else 45_000,
+                /* minBufferMs = */ if (is1GbMode) 10_000 else 18_000,
+                /* maxBufferMs = */ if (is1GbMode) 24_000 else 60_000,
                 /* bufferForPlaybackMs = */ 1_500,
                 /* bufferForPlaybackAfterRebufferMs = */ 2_500
             )
@@ -176,7 +176,7 @@ class TrailerPlayerPool @Inject constructor(
             .setTrackSelector(trackSelector)
             .setBandwidthMeter(
                 DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(if (is1GbMode) 3_500_000L else 8_000_000L)
+                    .setInitialBitrateEstimate(if (is1GbMode) 3_500_000L else 12_000_000L)
                     .build()
             )
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)

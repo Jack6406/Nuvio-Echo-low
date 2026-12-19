@@ -119,7 +119,7 @@ object StreamAutoPlaySelector {
             return null
         }
         val playable = streams.filter { isPlayable(it) && !it.isTorrent() }
-        return AutoPlayPreferences.rank(playable, setOf(AutoPlayPreferences.Pill.Q1080.key, AutoPlayPreferences.Pill.LARGEST.key)).firstOrNull()
+        return AutoPlayPreferences.rank(playable, setOf(AutoPlayPreferences.Pill.Q4K.key, AutoPlayPreferences.Pill.HDR.key, AutoPlayPreferences.Pill.LARGEST.key)).firstOrNull()
     }
 
     fun selectAutoPlayStream(
@@ -160,7 +160,7 @@ object StreamAutoPlaySelector {
             }
             if (matched.isEmpty()) return null
             val effectivePrefs = (preferences - AutoPlayPreferences.Pill.SMALLEST.key) +
-                setOf(AutoPlayPreferences.Pill.Q1080.key, AutoPlayPreferences.Pill.LARGEST.key)
+                setOf(AutoPlayPreferences.Pill.Q4K.key, AutoPlayPreferences.Pill.HDR.key, AutoPlayPreferences.Pill.LARGEST.key)
             clearManualSelection()
             return AutoPlayPreferences.rank(
                 streams = matched,
@@ -174,7 +174,7 @@ object StreamAutoPlaySelector {
         if (mode == StreamAutoPlayMode.MANUAL) return null
 
         val effectivePrefs = (preferences - AutoPlayPreferences.Pill.SMALLEST.key) +
-            setOf(AutoPlayPreferences.Pill.Q1080.key, AutoPlayPreferences.Pill.LARGEST.key)
+            setOf(AutoPlayPreferences.Pill.Q4K.key, AutoPlayPreferences.Pill.HDR.key, AutoPlayPreferences.Pill.LARGEST.key)
 
         clearManualSelection()
         return AutoPlayPreferences.rank(

@@ -25,6 +25,7 @@ data class PosterOptionsState(
     val listPickerPending: Boolean = false,
     val listPickerError: String? = null,
     val removalConfirmations: List<TrackingMembershipRemovalConfirmation> = emptyList(),
+    val resolvedLogoUrl: String? = null,
     val imdbRating: Double? = null,
     val letterboxdRating: Double? = null,
     val rottenTomatoesRating: Double? = null

@@ -197,7 +197,7 @@ fun PosterOptionsHost(
         PosterOptionsDialog(
             title = target.name,
             image = target.background ?: target.poster,
-            logoUrl = target.logo,
+            logoUrl = state.resolvedLogoUrl ?: target.logo,
             imdbRating = state.imdbRating ?: target.imdbRating?.toDouble(),
             letterboxdRating = state.letterboxdRating,
             rottenTomatoesRating = state.rottenTomatoesRating,
