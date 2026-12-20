@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +28,9 @@ import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.VodCacheSizeMode
 import com.nuvio.tv.ui.screens.player.NuvioExoPlayerPerformanceHelper
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -88,6 +93,7 @@ internal fun PlaybackBufferNetworkSection(
     }
 
     SettingsSectionLabel(text = stringResource(R.string.playback_cache_header))
+    SmartStorageCacheManagerRow()
     DiskCacheControls(settings = settings, onUpdate = onUpdate)
 
     SettingsSectionLabel(text = stringResource(R.string.playback_network_label))
@@ -509,3 +515,56 @@ private fun resolveManualVodCacheMaxMb(freeDiskBytes: Long): Int {
 }
 
 private const val VOD_CACHE_FREE_SPACE_RESERVE_MB = 1024L
+
+
+@Composable
+private fun SmartStorageCacheManagerRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var summary by remember { mutableStateOf("Calculating cache usage…") }
+    var clearing by remember { mutableStateOf(false) }
+
+    suspend fun refreshStats() {
+        val text = withContext(Dispatchers.IO) {
+            fun dirBytes(dir: java.io.File): Long {
+                if (!dir.exists()) return 0L
+                return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            }
+            val imageMb = dirBytes(java.io.File(context.cacheDir, "image_cache")) / (1024L * 1024L)
+            val vodMb = (dirBytes(java.io.File(context.cacheDir, "vod_cache")) +
+                dirBytes(java.io.File(context.cacheDir, "media_cache"))) / (1024L * 1024L)
+            val freeGb = context.cacheDir.usableSpace.coerceAtLeast(0L) / (1024.0 * 1024.0 * 1024.0)
+            String.format(
+                java.util.Locale.US,
+                "Posters: %d MB · VOD Cache: %d MB · Free Storage: %.1f GB",
+                imageMb,
+                vodMb,
+                freeGb
+            )
+        }
+        summary = text
+    }
+
+    LaunchedEffect(Unit) { refreshStats() }
+
+    SettingsActionRow(
+        title = "Smart Storage & Cache Manager",
+        subtitle = summary,
+        value = if (clearing) "Clearing…" else "Clear Cache",
+        enabled = !clearing,
+        onClick = {
+            clearing = true
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    runCatching { coil3.SingletonImageLoader.get(context.applicationContext).memoryCache?.clear() }
+                    runCatching { coil3.SingletonImageLoader.get(context.applicationContext).diskCache?.clear() }
+                    runCatching { java.io.File(context.cacheDir, "image_cache").deleteRecursively() }
+                    runCatching { java.io.File(context.cacheDir, "vod_cache").deleteRecursively() }
+                    runCatching { java.io.File(context.cacheDir, "media_cache").deleteRecursively() }
+                }
+                refreshStats()
+                clearing = false
+            }
+        }
+    )
+}

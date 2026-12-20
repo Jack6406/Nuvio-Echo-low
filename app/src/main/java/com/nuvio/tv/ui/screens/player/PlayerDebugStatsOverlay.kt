@@ -10,6 +10,7 @@ import android.system.Os
 import android.system.OsConstants
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,6 +123,59 @@ internal fun PlayerDebugStatsOverlay(
     }
 
     if (stats.isEmpty()) return
+
+    val minimalPill by com.nuvio.tv.core.player.JioStbPreferences.minimalStatsPillEnabled.collectAsState()
+    if (minimalPill) {
+        val player = viewModel.exoPlayer
+        val vFmt = runCatching { player?.videoFormat }.getOrNull()
+        val resLabel = when {
+            (vFmt?.height ?: 0) >= 2000 || (vFmt?.width ?: 0) >= 3500 -> "4K"
+            (vFmt?.height ?: 0) >= 1000 -> "1080p"
+            (vFmt?.height ?: 0) >= 700 -> "720p"
+            else -> "SD"
+        }
+        val codecLabel = when {
+            vFmt?.sampleMimeType?.contains("av01", ignoreCase = true) == true -> "AV1"
+            vFmt?.sampleMimeType?.contains("hevc", ignoreCase = true) == true -> "HEVC"
+            vFmt?.sampleMimeType?.contains("avc", ignoreCase = true) == true -> "H.264"
+            vFmt?.sampleMimeType?.contains("dolby-vision", ignoreCase = true) == true -> "DV"
+            else -> vFmt?.codecs?.take(6)?.uppercase(java.util.Locale.US) ?: "VID"
+        }
+        val hdrLabel = when (vFmt?.colorInfo?.colorTransfer) {
+            androidx.media3.common.C.COLOR_TRANSFER_ST2084 -> "HDR10"
+            androidx.media3.common.C.COLOR_TRANSFER_HLG -> "HLG"
+            else -> "SDR"
+        }
+        val bitrateStr = stats.firstOrNull { it.label.contains("Bitrate", ignoreCase = true) || it.label.contains("Net", ignoreCase = true) }?.value
+        val bufStr = stats.firstOrNull { it.label.contains("Buf", ignoreCase = true) }?.value
+        val dropCount = runCatching { player?.videoDecoderCounters?.droppedBufferCount }.getOrNull() ?: 0
+        val pillText = listOfNotNull(
+            resLabel,
+            hdrLabel,
+            codecLabel,
+            bitrateStr?.takeIf { it.isNotBlank() },
+            bufStr?.let { "Buf $it" },
+            "$dropCount drop"
+        ).joinToString(" · ")
+
+        Row(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xB80B0F18))
+                .border(0.75.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = pillText,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFF2F5FA),
+                maxLines = 1
+            )
+        }
+        return
+    }
 
     Column(
         modifier = modifier

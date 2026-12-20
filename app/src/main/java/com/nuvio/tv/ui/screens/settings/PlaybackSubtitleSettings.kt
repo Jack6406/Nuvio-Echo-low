@@ -102,6 +102,24 @@ internal fun PlaybackSubtitlesSection(
     )
 
     SettingsSectionLabel(text = stringResource(R.string.sub_style_label))
+    val isProjectorPreset = style.textColor == 0xFFC8C8C0.toInt() &&
+        style.backgroundColor == 0x66000000.toInt() &&
+        style.outlineEnabled
+    SettingsActionRow(
+        title = "Projector Dark Room Preset",
+        subtitle = "Warm 78% off-white text with soft dark pill to prevent HDR subtitle bloom",
+        value = if (isProjectorPreset) "Active" else "Apply",
+        enabled = enabled,
+        onClick = {
+            onUpdate {
+                setSubtitleTextColor(0xFFC8C8C0.toInt())
+                setSubtitleBackgroundColor(0x66000000.toInt())
+                setSubtitleOutlineEnabled(true)
+                setSubtitleOutlineColor(0xFF000000.toInt())
+                setSubtitleBold(false)
+            }
+        }
+    )
     SliderSettingsItem(
         title = stringResource(R.string.sub_size),
         value = style.size,

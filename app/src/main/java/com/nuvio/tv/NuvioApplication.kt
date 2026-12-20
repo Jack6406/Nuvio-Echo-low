@@ -183,6 +183,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Before anything else: the TMDB and Gemini keys and low-RAM tier are read synchronously from here on.
         com.nuvio.tv.core.apikeys.ApiKeys.init(this)
         com.nuvio.tv.core.runtime.DeviceMemoryTier.init(this)
+        com.nuvio.tv.core.player.JioStbPreferences.ensureLoaded(this)
         super.onCreate()
         com.nuvio.tv.core.runtime.DeviceMemoryTier.overrideMode = imagePerformancePreferences.lowRamMode
         // Eagerly touch customBackdropStore so its StateFlow populates the in-memory mirror.

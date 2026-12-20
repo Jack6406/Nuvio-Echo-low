@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,6 +103,37 @@ internal fun PlaybackStreamSelectionSection(
     } else {
         settings.streamAutoPlaySource
     }
+
+    val context = LocalContext.current
+    val streamProfile by com.nuvio.tv.core.player.JioStbPreferences.streamProfile.collectAsState()
+    val maxFileSizeGb by com.nuvio.tv.core.player.JioStbPreferences.maxAutoPlayFileSizeGb.collectAsState()
+    val deadLinkAutoSkip by com.nuvio.tv.core.player.JioStbPreferences.deadLinkAutoSkipEnabled.collectAsState()
+
+    SettingsSectionLabel(text = "Unified Stream Brain (Jio STB)")
+    SettingsActionRow(
+        title = "Stream Quality Profile",
+        subtitle = streamProfile.description,
+        value = streamProfile.label,
+        onClick = {
+            com.nuvio.tv.core.player.JioStbPreferences.setStreamProfile(context, streamProfile.next())
+        }
+    )
+    SettingsActionRow(
+        title = "Max Auto-Play File Size (FUP Guard)",
+        subtitle = "Skip oversized remuxes during auto-play to protect monthly broadband FUP",
+        value = com.nuvio.tv.core.player.JioStbPreferences.formatFupCapLabel(maxFileSizeGb),
+        onClick = {
+            com.nuvio.tv.core.player.JioStbPreferences.cycleMaxAutoPlayFileSizeGb(context)
+        }
+    )
+    SettingsToggleRow(
+        title = "Dead-Link Auto-Skip & Session Blacklist",
+        subtitle = "Automatically skip failed/timeout streams and fall through to the next best link",
+        checked = deadLinkAutoSkip,
+        onToggle = {
+            com.nuvio.tv.core.player.JioStbPreferences.setDeadLinkAutoSkipEnabled(context, !deadLinkAutoSkip)
+        }
+    )
 
     SettingsActionRow(
         title = stringResource(R.string.autoplay_stream_selection),

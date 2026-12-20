@@ -2438,3 +2438,48 @@ private fun PlayerRuntimeController.playNextCloudLibraryFile(
         }
     }
 }
+
+
+internal fun PlayerRuntimeController.hotSwapToNextBestStream(blacklistCurrent: Boolean = false): Boolean {
+    val activeUrl = currentStreamUrl.trim()
+    if (blacklistCurrent && activeUrl.isNotBlank()) {
+        com.nuvio.tv.core.player.JioStbPreferences.blacklistStreamForSession(activeUrl)
+    }
+    val allStreams = _uiState.value.sourceStreams
+    val candidates = allStreams.filter { candidate ->
+        val url = candidate.url?.trim().orEmpty()
+        url.isNotBlank() &&
+            url != activeUrl &&
+            !com.nuvio.tv.core.player.JioStbPreferences.isBlacklistedForSession(url) &&
+            !com.nuvio.tv.core.player.JioStbPreferences.isBlacklistedForSession(candidate.infoHash)
+    }
+    if (candidates.isEmpty()) {
+        if (!blacklistCurrent) {
+            showSourcesPanel()
+        }
+        return false
+    }
+    val ranked = com.nuvio.tv.core.player.AutoPlayPreferences.rank(
+        streams = candidates,
+        selected = emptySet(),
+        isEpisode = currentSeason != null && currentEpisode != null
+    )
+    // When stepping down from stutter (blacklistCurrent == false), prefer a lighter file if available.
+    val currentBytes = currentVideoSize?.takeIf { it > 0L }
+    val picked = if (!blacklistCurrent && currentBytes != null) {
+        ranked.firstOrNull { stream ->
+            val sz = com.nuvio.tv.core.player.AutoPlayPreferences.sizeOf(stream)
+            sz != null && sz < (currentBytes * 85L) / 100L
+        } ?: ranked.firstOrNull()
+    } else {
+        ranked.firstOrNull()
+    } ?: return false
+
+    com.nuvio.tv.ui.newlook.NewLookNotifications.post(
+        com.nuvio.tv.ui.newlook.NewLookNotifications.Kind.QUALITY_DOWN,
+        if (blacklistCurrent) "Dead link skipped" else "Hot-swapping stream",
+        picked.name ?: picked.title ?: "Switching to next best source…"
+    )
+    switchToSourceStream(picked)
+    return true
+}

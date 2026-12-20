@@ -246,6 +246,19 @@ fun ThemeSettingsContent(
                     }
                     SettingsHorizontalScrollIndicators(state = homeThemeRowState)
                 }
+                val calmContext = androidx.compose.ui.platform.LocalContext.current
+                val projectorColorCalm by com.nuvio.tv.core.player.JioStbPreferences.projectorColorCalmEnabled.collectAsStateWithLifecycle()
+                SettingsToggleRow(
+                    title = "Projector UI Color-Calm Mode",
+                    subtitle = "Reduces Home & Discover UI peak brightness under Always-HDR STBs (video player stays native HDR10)",
+                    checked = projectorColorCalm,
+                    onToggle = {
+                        com.nuvio.tv.core.player.JioStbPreferences.setProjectorColorCalmEnabled(
+                            calmContext,
+                            !projectorColorCalm
+                        )
+                    }
+                )
                 SettingsToggleRow(
                     title = stringResource(R.string.appearance_amoled_mode),
                     subtitle = stringResource(R.string.appearance_amoled_mode_subtitle),

@@ -39,7 +39,7 @@ val localProperties = Properties().apply {
     if (localPropertiesFile.exists()) {
         load(localPropertiesFile.inputStream())
     }
-    if (getProperty("TRAKT_CLIENT_ID").isNullOrBlank() || getProperty("SIMKL_CLIENT_ID").isNullOrBlank()) {
+    if (getProperty("TRAKT_CLIENT_ID").isNullOrBlank() || getProperty("SIMKL_CLIENT_ID").isNullOrBlank() || getProperty("MDBLIST_CLIENT_ID").isNullOrBlank()) {
         runCatching {
             val scriptFile = rootProject.file("app/extract_official_keys.py")
             if (scriptFile.exists()) {
@@ -121,7 +121,7 @@ android {
         targetSdk = 36
         val minuteEpoch = (System.currentTimeMillis() / 60_000L).toInt()
         versionCode = maxOf(2000 + (providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.trim()?.toIntOrNull() ?: 0), minuteEpoch)
-        versionName = "1.1.0-beta.27"
+        versionName = "1.1.0-beta.28"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "").ifBlank { "https://api.introdb.app/" }}\"")
@@ -141,7 +141,7 @@ android {
         buildConfigField("String", "TRAKT_REDIRECT_URI", "\"${localProperties.getProperty("TRAKT_REDIRECT_URI", "urn:ietf:wg:oauth:2.0:oob")}\"")
         buildConfigField("String", "SIMKL_CLIENT_ID", buildConfigString(resolveProperty(devProperties, localProperties, "SIMKL_CLIENT_ID")))
         buildConfigField("String", "SIMKL_APP_NAME", buildConfigString(resolveProperty(devProperties, localProperties, "SIMKL_APP_NAME", "nuvio")))
-        buildConfigField("String", "MDBLIST_CLIENT_ID", buildConfigString(resolveProperty(devProperties, localProperties, "MDBLIST_CLIENT_ID")))
+        buildConfigField("String", "MDBLIST_CLIENT_ID", buildConfigString(env("MDBLIST_CLIENT_ID")?.trim()?.takeIf { it.isNotBlank() } ?: resolveProperty(devProperties, localProperties, "MDBLIST_CLIENT_ID")))
         buildConfigField("String", "TV_LOGIN_WEB_BASE_URL", "\"${localProperties.getProperty("TV_LOGIN_WEB_BASE_URL", "https://nuvio.tv/tv-login")}\"")
         buildConfigField("String", "DEVICE_LOGIN_WEB_BASE_URL", "\"${localProperties.getProperty("DEVICE_LOGIN_WEB_BASE_URL", "https://nuvio.tv/link")}\"")
         buildConfigField("boolean", "DOVI_NATIVE_ENABLED", enableDoviNative.toString())

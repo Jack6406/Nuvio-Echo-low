@@ -1420,6 +1420,16 @@ private fun PlayerScreenContent(
                 .zIndex(2.65f)
         )
 
+        val darkSceneLiftEnabled by com.nuvio.tv.core.player.JioStbPreferences.darkSceneLiftEnabled.collectAsState()
+        if (darkSceneLiftEnabled && uiState.error == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x14FFFDF5))
+                    .zIndex(0.5f)
+            )
+        }
+
         if (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable && uiState.error == null) {
             PlayerDebugStatsOverlay(
                 viewModel = viewModel,
@@ -2175,9 +2185,11 @@ private fun PlayerScreenContent(
         }
 
         if (showPlayerOptionsMenu) {
+            val liftActive by com.nuvio.tv.core.player.JioStbPreferences.darkSceneLiftEnabled.collectAsState()
             PlayerOptionsSheet(
                 accentColor = rememberPlayerAccentColor(uiState.backdrop?.takeIf { it.isNotBlank() } ?: uiState.pauseBackdrops.firstOrNull()),
                 visualEnhancerActive = visualEnhancerMode != VisualEnhancerMode.ORIGINAL,
+                darkSceneLiftActive = liftActive,
                 hasChapters = uiState.chapters.isNotEmpty(),
                 onAspectRatio = {
                     showPlayerOptionsMenu = false
@@ -2186,6 +2198,13 @@ private fun PlayerScreenContent(
                 onSources = {
                     showPlayerOptionsMenu = false
                     viewModel.onEvent(PlayerEvent.OnShowSourcesPanel)
+                },
+                onHotSwapStream = {
+                    showPlayerOptionsMenu = false
+                    viewModel.controller.hotSwapToNextBestStream(blacklistCurrent = false)
+                },
+                onToggleDarkSceneLift = {
+                    com.nuvio.tv.core.player.JioStbPreferences.setDarkSceneLiftEnabled(context, !liftActive)
                 },
                 onVisualEnhancer = {
                     showPlayerOptionsMenu = false
@@ -4651,11 +4670,11 @@ private fun AudioQualityTabs(
                         isSelected -> Color.White
                         else -> Color.White.copy(alpha = 0.6f)
                     },
-                    fontSize = 20.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .onFocusChanged { focused = it.isFocused }
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(
                             when {
                                 focused -> Color.White
@@ -4667,7 +4686,7 @@ private fun AudioQualityTabs(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { onSelect(section) }
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .padding(horizontal = 11.dp, vertical = 4.dp)
                 )
             }
     }
@@ -4834,9 +4853,12 @@ private fun PlayerCastBottomStrip(
 private fun PlayerOptionsSheet(
     accentColor: Color,
     visualEnhancerActive: Boolean,
+    darkSceneLiftActive: Boolean,
     hasChapters: Boolean,
     onAspectRatio: () -> Unit,
     onSources: () -> Unit,
+    onHotSwapStream: () -> Unit,
+    onToggleDarkSceneLift: () -> Unit,
     onVisualEnhancer: () -> Unit,
     onChapters: () -> Unit,
     onStreamInfo: () -> Unit,
@@ -4855,6 +4877,8 @@ private fun PlayerOptionsSheet(
     val items = buildList {
         add(Triple(Icons.Default.AspectRatio, "Aspect Ratio", onAspectRatio))
         add(Triple(Icons.Default.Layers, "Sources", onSources))
+        add(Triple(Icons.Default.SwapHoriz, "Stuttering? Hot-Swap Stream", onHotSwapStream))
+        add(Triple(Icons.Default.Brightness6, if (darkSceneLiftActive) "Dark-Scene Lift · On" else "Dark-Scene Lift", onToggleDarkSceneLift))
         add(Triple(Icons.Default.AutoAwesome, if (visualEnhancerActive) "Visual Enhancer · On" else "Visual Enhancer", onVisualEnhancer))
         if (hasChapters) {
             add(Triple(Icons.AutoMirrored.Filled.List, "Chapters", onChapters))

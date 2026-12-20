@@ -507,6 +507,7 @@ open class MainActivity : ComponentActivity() {
             }
             val discoverLocation = mainUiPrefs.discoverLocation
 
+            val quickPlayBestRef = remember { mutableStateOf<((com.nuvio.tv.ui.components.posteroptions.QuickPlayBestRequest) -> Unit)?>(null) }
             NuvioTheme(
                 appTheme = mainUiPrefs.theme,
                 customThemeColors = mainUiPrefs.customThemeColors,
@@ -614,6 +615,7 @@ open class MainActivity : ComponentActivity() {
                     LocalCardDepthStyle provides mainUiPrefs.cardDepthStyle,
                     LocalLandscapePosterMode provides false,
                     LocalAlwaysBackdropWithLogo provides mainUiPrefs.alwaysBackdropWithLogo,
+                        com.nuvio.tv.ui.components.posteroptions.LocalQuickPlayBestHandler provides quickPlayBestRef.value,
                     LocalMemberAccess provides mainUiPrefs.memberAccess,
                     com.nuvio.tv.core.player.LocalTrailerPlayerPool provides trailerPlayerPool,
                     LocalSplashBackground provides splashBackground,
@@ -777,6 +779,20 @@ open class MainActivity : ComponentActivity() {
                         Screen.Home.route
                     }
                     val navController = rememberNavController()
+                    quickPlayBestRef.value = { req ->
+                        navController.navigate(
+                            Screen.Stream.createRoute(
+                                videoId = req.id,
+                                contentType = req.type,
+                                title = req.title,
+                                poster = req.poster,
+                                backdrop = req.backdrop,
+                                logo = req.logo,
+                                contentId = req.id,
+                                contentName = req.title
+                            )
+                        )
+                    }
                     var optimisticRoute by remember { mutableStateOf<String?>(null) }
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val actualRoute = navBackStackEntry?.destination?.route
@@ -926,6 +942,15 @@ open class MainActivity : ComponentActivity() {
                                 pendingDeepLinkUrl.value = null
                             }
                         }
+                    }
+
+                    var wasOnPlayerRoute by remember { mutableStateOf(false) }
+                    LaunchedEffect(currentRoute) {
+                        val nowOnPlayer = currentRoute?.startsWith("player") == true
+                        if (wasOnPlayerRoute && !nowOnPlayer) {
+                            runCatching { androidTvChannelSyncService.reconcileFromCache() }
+                        }
+                        wasOnPlayerRoute = nowOnPlayer
                     }
 
                     val view = LocalView.current
@@ -1078,6 +1103,16 @@ open class MainActivity : ComponentActivity() {
                                 getString(R.string.notif_update_text)
                             )
                         }
+                    }
+
+                    val projectorColorCalmEnabled by com.nuvio.tv.core.player.JioStbPreferences.projectorColorCalmEnabled.collectAsState()
+                    val onPlayerRoute = currentRoute?.startsWith("player") == true
+                    if (projectorColorCalmEnabled && !onPlayerRoute) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(androidx.compose.ui.graphics.Color(0x2E090C10))
+                        )
                     }
 
                     UpdateBannerHost(

@@ -540,7 +540,8 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
             thresholdPercent = nextEpisodeThresholdPercentSetting,
             thresholdMinutesBeforeEnd = nextEpisodeThresholdMinutesBeforeEndSetting
         )
-        if (shouldPrepare) {
+        val reached85PercentPrefetch = effectiveDuration > 0L && positionMs >= (effectiveDuration * 85L) / 100L
+        if (shouldPrepare || reached85PercentPrefetch) {
             prepareNextEpisode()
         }
     }

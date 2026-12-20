@@ -63,15 +63,15 @@ class TmdbMetadataService(
     }
 
     // Bounded in-memory LRU caches (tightly capped on 1 GB Fire TV Stick setups)
-    private val enrichmentCache = boundedLruMap<String, TmdbEnrichment>(lowRamCap = 48, defaultCap = 120)
-    private val episodeCache = boundedLruMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>(lowRamCap = 16, defaultCap = 48)
+    private val enrichmentCache = boundedLruMap<String, TmdbEnrichment>(lowRamCap = 48, defaultCap = 240)
+    private val episodeCache = boundedLruMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>(lowRamCap = 16, defaultCap = 96)
     private val enrichmentInFlight = ConcurrentHashMap<String, CompletableDeferred<TmdbEnrichment?>>()
     private val episodeInFlight = ConcurrentHashMap<String, CompletableDeferred<Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>>()
-    private val personCache = boundedLruMap<String, PersonDetail>(lowRamCap = 24, defaultCap = 64)
-    private val moreLikeThisCache = boundedLruMap<String, List<MetaPreview>>(lowRamCap = 24, defaultCap = 64)
-    private val entityHeaderCache = boundedLruMap<String, TmdbEntityHeader>(lowRamCap = 24, defaultCap = 64)
-    private val entityRailCache = boundedLruMap<String, List<MetaPreview>>(lowRamCap = 24, defaultCap = 64)
-    private val entityBrowseCache = boundedLruMap<String, TmdbEntityBrowseData>(lowRamCap = 16, defaultCap = 48)
+    private val personCache = boundedLruMap<String, PersonDetail>(lowRamCap = 24, defaultCap = 128)
+    private val moreLikeThisCache = boundedLruMap<String, List<MetaPreview>>(lowRamCap = 24, defaultCap = 128)
+    private val entityHeaderCache = boundedLruMap<String, TmdbEntityHeader>(lowRamCap = 24, defaultCap = 128)
+    private val entityRailCache = boundedLruMap<String, List<MetaPreview>>(lowRamCap = 24, defaultCap = 128)
+    private val entityBrowseCache = boundedLruMap<String, TmdbEntityBrowseData>(lowRamCap = 16, defaultCap = 96)
     private val backdropOptionsCache = boundedLruMap<String, List<TmdbBackdropOption>>(lowRamCap = 12, defaultCap = 32)
 
     /**
@@ -122,7 +122,7 @@ class TmdbMetadataService(
             .take(maxItems)
 
         val options = sorted.mapNotNull { img ->
-            val fullUrl = buildImageUrl(img.filePath, size = "w1280") ?: return@mapNotNull null
+            val fullUrl = buildImageUrl(img.filePath, size = if (com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode) "w1280" else "w1920") ?: return@mapNotNull null
             val previewUrl = buildImageUrl(img.filePath, size = "w780") ?: fullUrl
             val resLabel = if (img.width != null && img.height != null && img.width > 0 && img.height > 0) {
                 when {
@@ -414,8 +414,9 @@ class TmdbMetadataService(
                             tmdbId = network.id
                         )
                     }
-                val poster = buildImageUrl(details?.posterPath, size = "w342")
-                val backdrop = buildImageUrl(details?.backdropPath, size = "w1280")
+                val isLowRam = com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode
+                val poster = buildImageUrl(details?.posterPath, size = if (isLowRam) "w342" else "w500")
+                val backdrop = buildImageUrl(details?.backdropPath, size = if (isLowRam) "w1280" else "w1920")
 
                 val collectionId = details?.belongsToCollection?.id
                 val collectionName = details?.belongsToCollection?.name

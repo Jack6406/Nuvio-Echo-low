@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +53,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.size.Size
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.screens.detail.ignoreHeldSelect
 import com.nuvio.tv.ui.screens.detail.ndClickable
@@ -105,9 +108,25 @@ internal fun NewLookOptionsMenu(
                 // Left: Compact frosted glass preview card with dynamic artwork border
                 if (image != null) {
                     val context = LocalContext.current
+                    val adaptiveTintBase = remember(accent, glass.mode) {
+                        val darkBase = if (glass.mode == com.nuvio.tv.ui.theme.PopupGlassMode.WHITE_FROSTED) {
+                            Color(0xD8E8EEF6)
+                        } else {
+                            Color(0xD8121722)
+                        }
+                        lerp(darkBase, accent.copy(alpha = 0.88f), 0.28f)
+                    }
+                    val adaptiveCaptionBrush = remember(adaptiveTintBase, accent) {
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                adaptiveTintBase.copy(alpha = 0.86f),
+                                lerp(adaptiveTintBase, accent, 0.16f).copy(alpha = 0.78f)
+                            )
+                        )
+                    }
                     Column(
                         modifier = Modifier
-                            .width(248.dp)
+                            .width(276.dp)
                             .clip(CardShape)
                             .background(glassFill)
                             .border(1.dp, glassBorder, CardShape)
@@ -126,13 +145,24 @@ internal fun NewLookOptionsMenu(
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .background(Brush.verticalGradient(0.50f to Color.Transparent, 1f to Color(0xCC0A0D14)))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            0.45f to Color.Transparent,
+                                            1f to adaptiveTintBase.copy(alpha = 0.82f)
+                                        )
+                                    )
                             )
                         }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(0.75.dp)
+                                .background(Color.White.copy(alpha = 0.16f))
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(glass.captionBg)
+                                .background(adaptiveCaptionBrush)
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -140,14 +170,20 @@ internal fun NewLookOptionsMenu(
                             var logoFailed by remember(logoUrl) { mutableStateOf(false) }
                             if (!logoUrl.isNullOrBlank() && !logoFailed) {
                                 AsyncImage(
-                                    model = remember(logoUrl) { ImageRequest.Builder(context).data(logoUrl).build() },
+                                    model = remember(logoUrl) {
+                                        ImageRequest.Builder(context)
+                                            .data(logoUrl)
+                                            .size(Size.ORIGINAL)
+                                            .build()
+                                    },
                                     contentDescription = title,
                                     contentScale = ContentScale.Fit,
                                     alignment = Alignment.CenterStart,
                                     onError = { logoFailed = true },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(34.dp)
+                                        .heightIn(min = 24.dp, max = 38.dp)
+                                        .padding(end = 4.dp)
                                 )
                             } else {
                                 Text(

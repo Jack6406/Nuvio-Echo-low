@@ -66,7 +66,8 @@ internal suspend fun PlayerRuntimeController.applyStoredAudioDelayForCurrentRout
     val route = AudioOutputRouteDetector.detect(context) ?: return
     currentAudioOutputRoute = route
 
-    val storedDelayMs = audioDelayRouteDataStore.loadDelayMs(route.key) ?: 0
+    val storedDelayMs = audioDelayRouteDataStore.loadDelayMs(route.key)
+        ?: defaultAudioDelayMsForRoute(route)
     applyAudioDelay(storedDelayMs, persistForCurrentRoute = false)
     Log.d(
         PlayerRuntimeController.TAG,
@@ -245,5 +246,16 @@ internal fun PlayerRuntimeController.applyMpvBluetoothAudioRouteInPlace(isBlueto
     view.applyAudioAmplificationDb(_uiState.value.audioAmplificationDb)
     if (!wasPlaying || userPausedManually) {
         view.setPaused(true)
+    }
+}
+
+
+internal fun defaultAudioDelayMsForRoute(route: AudioOutputRoute): Int {
+    if (!route.isBluetooth) return 0
+    val lower = route.label.lowercase(java.util.Locale.US)
+    return when {
+        lower.contains("t300") || lower.contains("realme") -> -180
+        lower.contains("mivi") || lower.contains("fort") || lower.contains("q18") -> -120
+        else -> -150
     }
 }

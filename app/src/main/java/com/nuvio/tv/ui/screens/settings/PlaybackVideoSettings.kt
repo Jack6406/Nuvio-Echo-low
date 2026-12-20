@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,54 @@ internal fun PlaybackVideoSection(
         displayCapabilities.supportsResolutionSwitching
     val showAfrWarning = settings.frameRateMatchingMode != FrameRateMatchingMode.OFF ||
         (settings.resolutionMatchingEnabled && !resolutionSwitchingSupported)
+
+    val context = LocalContext.current
+    val minimalStatsPill by com.nuvio.tv.core.player.JioStbPreferences.minimalStatsPillEnabled.collectAsState()
+    val darkSceneLift by com.nuvio.tv.core.player.JioStbPreferences.darkSceneLiftEnabled.collectAsState()
+
+    SettingsSectionLabel(text = "Projector & Jio STB Display")
+    SettingsToggleRow(
+        title = "HDR10-Only Projector Mode (Strip DV)",
+        subtitle = "Forces Hybrid DV+HDR10 streams to HDR10 base layer for HDR10-only projectors",
+        checked = settings.dv7HandlingMode == Dv7HandlingMode.HDR10_BASE_LAYER,
+        onToggle = {
+            val nextMode = if (settings.dv7HandlingMode == Dv7HandlingMode.HDR10_BASE_LAYER) {
+                Dv7HandlingMode.AUTO
+            } else {
+                Dv7HandlingMode.HDR10_BASE_LAYER
+            }
+            onUpdate { setDv7HandlingMode(nextMode) }
+        },
+        enabled = enabled
+    )
+    SettingsToggleRow(
+        title = "Auto Frame Rate (23.976Hz / 24Hz Cinema)",
+        subtitle = "Quick toggle for smooth 24p movie frame rate matching on Android 11 STB",
+        checked = settings.frameRateMatchingMode != FrameRateMatchingMode.OFF,
+        onToggle = {
+            val nextMode = if (settings.frameRateMatchingMode == FrameRateMatchingMode.OFF) {
+                FrameRateMatchingMode.START_STOP
+            } else {
+                FrameRateMatchingMode.OFF
+            }
+            onUpdate { setFrameRateMatchingMode(nextMode) }
+        },
+        enabled = enabled
+    )
+    SettingsToggleRow(
+        title = "Dark-Scene Brightness / Gamma Lift",
+        subtitle = "Subtly lifts crushed shadows on dark HDR10 movies for portable projectors",
+        checked = darkSceneLift,
+        onToggle = { com.nuvio.tv.core.player.JioStbPreferences.setDarkSceneLiftEnabled(context, !darkSceneLift) },
+        enabled = enabled
+    )
+    SettingsToggleRow(
+        title = "Minimal Playback Stats Pill",
+        subtitle = "Show a compact 1-line Codec / HDR / Bitrate / Buffer pill instead of full debug box",
+        checked = minimalStatsPill,
+        onToggle = { com.nuvio.tv.core.player.JioStbPreferences.setMinimalStatsPillEnabled(context, !minimalStatsPill) },
+        enabled = enabled
+    )
 
     SettingsSectionLabel(text = stringResource(R.string.playback_auto_frame_rate))
     SettingsActionRow(

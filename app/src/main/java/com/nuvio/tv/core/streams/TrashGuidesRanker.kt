@@ -60,6 +60,13 @@ object TrashGuidesRanker {
     private val CACHED_TEXT_REGEX = Regex("""(?i)(⚡|\bcached\b|\binstant\b|\[(tb|rd|ad|pm|dl|ed|oc)\+\])""")
 
     fun score(stream: Stream): Int {
+        if (com.nuvio.tv.core.player.JioStbPreferences.deadLinkAutoSkipEnabled.value &&
+            com.nuvio.tv.core.player.JioStbPreferences.isBlacklistedForSession(stream.url ?: stream.infoHash)
+        ) {
+            return -50_000
+        }
+        val maxGb = com.nuvio.tv.core.player.JioStbPreferences.effectiveMaxFileSizeGb()
+        val profile = com.nuvio.tv.core.player.JioStbPreferences.streamProfile.value
         val text = buildString {
             stream.name?.let { append(it).append(' ') }
             stream.title?.let { append(it).append(' ') }
@@ -81,10 +88,18 @@ object TrashGuidesRanker {
         if (CAM_REGEX.containsMatchIn(text)) total -= 1500
         if (HARDCODED_REGEX.containsMatchIn(text)) total -= 400
 
-        // 3. Resolution (4K prioritized for Jio STB S905X4, graceful 1080p fallback)
+        if (maxGb > 0) {
+            val sizeBytes = com.nuvio.tv.core.player.AutoPlayPreferences.sizeOf(stream)
+            if (sizeBytes != null && sizeBytes > maxGb.toLong() * 1024L * 1024L * 1024L) {
+                total -= 1200
+            }
+        }
+
+        // 3. Resolution (unified with JioStbPreferences.streamProfile)
+        val prefer1080 = profile == com.nuvio.tv.core.player.StreamSelectionProfile.BEST_1080P
         total += when {
-            stream.qualityValue >= 2160 || RES_4K_REGEX.containsMatchIn(text) -> 360
-            stream.qualityValue >= 1080 || RES_1080_REGEX.containsMatchIn(text) -> 180
+            stream.qualityValue >= 2160 || RES_4K_REGEX.containsMatchIn(text) -> if (prefer1080) 120 else 360
+            stream.qualityValue >= 1080 || RES_1080_REGEX.containsMatchIn(text) -> if (prefer1080) 360 else 180
             stream.qualityValue >= 720 || RES_720_REGEX.containsMatchIn(text) -> 80
             RES_SD_REGEX.containsMatchIn(text) -> -150
             else -> 0

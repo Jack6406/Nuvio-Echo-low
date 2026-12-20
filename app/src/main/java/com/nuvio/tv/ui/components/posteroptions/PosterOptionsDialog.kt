@@ -35,6 +35,17 @@ import com.nuvio.tv.domain.model.localizedMembershipTitle
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.ui.components.NuvioDialog
 
+data class QuickPlayBestRequest(
+    val id: String,
+    val type: String,
+    val title: String,
+    val poster: String?,
+    val backdrop: String?,
+    val logo: String?
+)
+
+val LocalQuickPlayBestHandler = androidx.compose.runtime.staticCompositionLocalOf<((QuickPlayBestRequest) -> Unit)?> { null }
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun PosterOptionsDialog(
@@ -50,6 +61,7 @@ fun PosterOptionsDialog(
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
     onToggleWatched: () -> Unit,
+    onQuickPlayBest: (() -> Unit)? = null,
     image: String? = null,
     logoUrl: String? = null,
     imdbRating: Double? = null,
@@ -69,6 +81,12 @@ fun PosterOptionsDialog(
         stringResource(R.string.hero_mark_watched)
     }
     val options = listOfNotNull(
+        if (onQuickPlayBest != null && isMovie) {
+            com.nuvio.tv.ui.newlook.NewLookOption(
+                label = "Quick Play Best",
+                onClick = onQuickPlayBest
+            )
+        } else null,
         com.nuvio.tv.ui.newlook.NewLookOption(
             label = stringResource(R.string.cw_action_go_to_details),
             onClick = onDetails
@@ -188,6 +206,7 @@ fun PosterOptionsHost(
     controller: PosterOptionsController,
     onNavigateToDetail: (id: String, type: String, addonBaseUrl: String) -> Unit
 ) {
+    val quickPlayBestHandler = LocalQuickPlayBestHandler.current
     val target = state.target
     if (target != null) {
         val isMovie = target.apiType.equals("movie", ignoreCase = true)
@@ -209,6 +228,21 @@ fun PosterOptionsHost(
             isWatched = state.isWatched,
             isWatchedPending = state.isWatchedPending,
             onDismiss = { controller.dismiss() },
+            onQuickPlayBest = quickPlayBestHandler?.let { handler ->
+                {
+                    handler(
+                        QuickPlayBestRequest(
+                            id = target.id,
+                            type = target.apiType,
+                            title = target.name,
+                            poster = target.poster,
+                            backdrop = target.background,
+                            logo = state.resolvedLogoUrl ?: target.logo
+                        )
+                    )
+                    controller.dismiss()
+                }
+            },
             onDetails = {
                 onNavigateToDetail(target.id, target.apiType, state.addonBaseUrl)
                 controller.dismiss()

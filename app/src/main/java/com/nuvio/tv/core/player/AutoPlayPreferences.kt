@@ -166,11 +166,36 @@ object AutoPlayPreferences {
         isEpisode: Boolean = false
     ): List<Stream> {
         if (streams.isEmpty()) return streams
-        val effectiveSelected = (selected - Pill.SMALLEST.key) + setOf(Pill.Q4K.key, Pill.HDR.key, Pill.LARGEST.key)
+        val profile = JioStbPreferences.streamProfile.value
+        val maxSizeGb = JioStbPreferences.effectiveMaxFileSizeGb()
+        val skipDead = JioStbPreferences.deadLinkAutoSkipEnabled.value
+        val effectiveSelected = if (profile == StreamSelectionProfile.BEST_1080P) {
+            (selected - Pill.Q4K.key - Pill.SMALLEST.key) + setOf(Pill.Q1080.key, Pill.LARGEST.key)
+        } else {
+            (selected - Pill.SMALLEST.key) + setOf(Pill.Q4K.key, Pill.HDR.key, Pill.LARGEST.key)
+        }
         val pills = effectiveSelected.mapNotNull(Pill::of).toSet()
-        val nonCamPool = streams.filterNot { CAM.containsMatchIn(text(it)) }
-        val pool = nonCamPool.ifEmpty { streams }
-        val targetQualities = listOf(StreamQuality.P2160)
+        val livePool = if (skipDead) {
+            streams.filterNot { JioStbPreferences.isBlacklistedForSession(it.url ?: it.infoHash) }.ifEmpty { streams }
+        } else {
+            streams
+        }
+        val sizeCappedPool = if (maxSizeGb > 0) {
+            val maxBytes = maxSizeGb.toLong() * 1024L * 1024L * 1024L
+            livePool.filter { stream ->
+                val sz = sizeOf(stream)
+                sz == null || sz <= maxBytes
+            }.ifEmpty { livePool }
+        } else {
+            livePool
+        }
+        val nonCamPool = sizeCappedPool.filterNot { CAM.containsMatchIn(text(it)) }
+        val pool = nonCamPool.ifEmpty { sizeCappedPool }
+        val targetQualities = if (profile == StreamSelectionProfile.BEST_1080P) {
+            listOf(StreamQuality.P1080)
+        } else {
+            listOf(StreamQuality.P2160)
+        }
         val normalizedPrefGroup = preferredReleaseGroup?.trim()?.takeIf { it.isNotEmpty() }
         val normalizedPrefBinge = preferredBingeGroup?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -209,9 +234,10 @@ object AutoPlayPreferences {
         var score = 0
         val rawText = text(stream)
         val quality = StreamQualityParser.parse(stream)
+        val activeProfile = JioStbPreferences.streamProfile.value
         when (quality) {
-            StreamQuality.P2160 -> score += 1200
-            StreamQuality.P1080 -> score += 700
+            StreamQuality.P2160 -> score += if (activeProfile == StreamSelectionProfile.BEST_1080P) 300 else 1200
+            StreamQuality.P1080 -> score += if (activeProfile == StreamSelectionProfile.BEST_1080P) 1200 else 700
             else -> Unit
         }
         if (quality == StreamQuality.P2160 && IMAX_OPEN_MATTE.containsMatchIn(rawText)) {

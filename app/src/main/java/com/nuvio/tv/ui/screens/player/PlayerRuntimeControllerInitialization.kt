@@ -1659,9 +1659,18 @@ internal fun PlayerRuntimeController.initializePlayer(
                             return
                         }
 
-                        // Beta: a dead link (403/404/...) can't be fixed by retrying it or by
-                        // switching engines, so go straight to the next addon's source.
-                        if (error.isDefinitiveSourceFailure() &&
+                        // Beta + Update 28: Dead-Link Auto-Skip & Session Blacklist
+                        if (com.nuvio.tv.core.player.JioStbPreferences.deadLinkAutoSkipEnabled.value &&
+                            error.isDefinitiveSourceFailure()
+                        ) {
+                            com.nuvio.tv.core.player.JioStbPreferences.blacklistStreamForSession(currentStreamUrl)
+                            if (tryFallbackToNextSource(detailedError) { showPlaybackErrorAfterFallback(detailedError) }) {
+                                return
+                            }
+                            if (hotSwapToNextBestStream(blacklistCurrent = true)) {
+                                return
+                            }
+                        } else if (error.isDefinitiveSourceFailure() &&
                             tryFallbackToNextSource(detailedError) { showPlaybackErrorAfterFallback(detailedError) }
                         ) {
                             return

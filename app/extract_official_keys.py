@@ -222,13 +222,15 @@ def analyze_dex(dex_bytes, found):
             for s in m_strs:
                 s_clean = s.strip()
                 if (
-                    len(s_clean) >= 16
+                    20 <= len(s_clean) <= 128
+                    and re.fullmatch(r"[A-Za-z0-9\-]+", s_clean)
                     and not s_clean.startswith("http")
                     and not s_clean.startswith("1.")
                     and not s_clean.startswith("0.")
-                    and " " not in s_clean
-                    and "/" not in s_clean
-                    and s_clean not in ("clientId", "appVersion", "baseUrl", "configuration")
+                    and not s_clean.startswith("MdbList")
+                    and not s_clean.endswith("Repository")
+                    and not s_clean.endswith("Configuration")
+                    and any(c.isdigit() for c in s_clean)
                     and s_clean != found.get("TRAKT_CLIENT_ID")
                     and s_clean != found.get("TRAKT_CLIENT_SECRET")
                     and s_clean != found.get("SIMKL_CLIENT_ID")
@@ -277,7 +279,7 @@ for repo in ["NuvioMedia/NuvioTV", "Laking22/Nuvio-Echo"]:
                 for name in sorted(zf.namelist()):
                     if name.startswith("classes") and name.endswith(".dex"):
                         analyze_dex(zf.read(name), extracted)
-            if all(k in extracted for k in ("TRAKT_CLIENT_ID", "SIMKL_CLIENT_ID", "TMDB_API_KEY")):
+            if all(k in extracted for k in ("TRAKT_CLIENT_ID", "SIMKL_CLIENT_ID", "MDBLIST_CLIENT_ID", "TMDB_API_KEY")):
                 break
     except Exception as e:
         print(f"Note: could not inspect {repo}: {e}")
