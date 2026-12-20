@@ -4878,7 +4878,7 @@ private fun PlayerOptionsSheet(
         add(Triple(Icons.Default.AspectRatio, "Aspect Ratio", onAspectRatio))
         add(Triple(Icons.Default.Layers, "Sources", onSources))
         add(Triple(Icons.Default.SwapHoriz, "Stuttering? Hot-Swap Stream", onHotSwapStream))
-        add(Triple(Icons.Default.Brightness6, if (darkSceneLiftActive) "Dark-Scene Lift · On" else "Dark-Scene Lift", onToggleDarkSceneLift))
+        add(Triple(Icons.Default.Palette, if (darkSceneLiftActive) "Dark-Scene Lift · On" else "Dark-Scene Lift", onToggleDarkSceneLift))
         add(Triple(Icons.Default.AutoAwesome, if (visualEnhancerActive) "Visual Enhancer · On" else "Visual Enhancer", onVisualEnhancer))
         if (hasChapters) {
             add(Triple(Icons.AutoMirrored.Filled.List, "Chapters", onChapters))

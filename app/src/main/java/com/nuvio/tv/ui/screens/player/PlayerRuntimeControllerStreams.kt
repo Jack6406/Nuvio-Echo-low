@@ -2445,7 +2445,7 @@ internal fun PlayerRuntimeController.hotSwapToNextBestStream(blacklistCurrent: B
     if (blacklistCurrent && activeUrl.isNotBlank()) {
         com.nuvio.tv.core.player.JioStbPreferences.blacklistStreamForSession(activeUrl)
     }
-    val allStreams = _uiState.value.sourceStreams
+    val allStreams = _uiState.value.sourceAllStreams
     val candidates = allStreams.filter { candidate ->
         val url = candidate.url?.trim().orEmpty()
         url.isNotBlank() &&
