@@ -53,7 +53,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.size.Size
+import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.screens.detail.ignoreHeldSelect
 import com.nuvio.tv.ui.screens.detail.ndClickable
@@ -169,22 +169,28 @@ internal fun NewLookOptionsMenu(
                         ) {
                             var logoFailed by remember(logoUrl) { mutableStateOf(false) }
                             if (!logoUrl.isNullOrBlank() && !logoFailed) {
-                                AsyncImage(
-                                    model = remember(logoUrl) {
-                                        ImageRequest.Builder(context)
-                                            .data(logoUrl)
-                                            .size(Size.ORIGINAL)
-                                            .build()
-                                    },
-                                    contentDescription = title,
-                                    contentScale = ContentScale.Fit,
-                                    alignment = Alignment.CenterStart,
-                                    onError = { logoFailed = true },
+                                Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 24.dp, max = 38.dp)
-                                        .padding(end = 4.dp)
-                                )
+                                        .padding(end = 6.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    AsyncImage(
+                                        model = remember(logoUrl) {
+                                            ImageRequest.Builder(context)
+                                                .data(logoUrl)
+                                                .crossfade(150)
+                                                .build()
+                                        },
+                                        contentDescription = title,
+                                        contentScale = ContentScale.Fit,
+                                        alignment = Alignment.CenterStart,
+                                        onError = { logoFailed = true },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(38.dp)
+                                    )
+                                }
                             } else {
                                 Text(
                                     text = title,
