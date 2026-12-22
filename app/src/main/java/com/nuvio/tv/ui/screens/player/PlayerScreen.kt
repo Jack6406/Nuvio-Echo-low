@@ -2177,7 +2177,7 @@ private fun PlayerScreenContent(
             activeTab = activeBottomDrawerTab,
             title = uiState.title,
             releaseYear = uiState.releaseYear,
-            genres = viewModel.controller.metaGenres,
+            genres = viewModel.controller.metaGenres.takeIf { it.isNotEmpty() }?.joinToString(" • "),
             description = uiState.description,
             castMembers = uiState.castMembers,
             accentColor = rememberPlayerAccentColor(uiState.backdrop?.takeIf { it.isNotBlank() } ?: uiState.pauseBackdrops.firstOrNull()),
