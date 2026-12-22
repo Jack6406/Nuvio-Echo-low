@@ -15,6 +15,7 @@ import com.nuvio.tv.ui.newlook.glassSurface
 import com.nuvio.tv.ui.screens.detail.detailGlassLens
 import com.nuvio.tv.ui.theme.AppleTvMotion
 import com.nuvio.tv.ui.theme.appleTvPopIn
+import com.nuvio.tv.ui.theme.appleTvAnchoredPopUp
 import androidx.compose.material.icons.filled.GraphicEq
 import android.util.Log
 import android.view.KeyEvent
@@ -263,6 +264,7 @@ private fun PlayerScreenContent(
     var showCastOverlay by remember { mutableStateOf(false) }
     var castPausedPlayback by remember { mutableStateOf(false) }
     var showPlayerOptionsMenu by remember { mutableStateOf(false) }
+    var activeBottomDrawerTab by remember { mutableStateOf<PlayerBottomDrawerTab?>(null) }
     var visualEnhancerMode by remember(context) { mutableStateOf(VisualEnhancerPreferences.getInitialMode(context)) }
     var visualEnhancerPreviewMode by remember { mutableStateOf<VisualEnhancerMode?>(null) }
     var visualEnhancerApplyToAll by remember(context) { mutableStateOf(VisualEnhancerPreferences.isApplyToAll(context)) }
@@ -416,6 +418,8 @@ private fun PlayerScreenContent(
             exitPlayerFromError()
         } else if (uiState.showAudioOverlay || uiState.showQualityOverlay || uiState.showSubtitleOverlay) {
             viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
+        } else if (activeBottomDrawerTab != null) {
+            activeBottomDrawerTab = null
         } else if (showPlayerOptionsMenu) {
             showPlayerOptionsMenu = false
         } else if (showChaptersDialog) {
@@ -937,7 +941,7 @@ private fun PlayerScreenContent(
                         uiState.showAudioOverlay || uiState.showQualityOverlay || uiState.showSubtitleOverlay ||
                         uiState.showSubtitleStylePanel || uiState.showSpeedDialog ||
                         uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog ||
-                        uiState.showMoreDialog || uiState.showStreamInfoOverlay || showVisualEnhancerOverlay || showCastOverlay || showPlayerOptionsMenu || showChaptersDialog ||
+                        uiState.showMoreDialog || uiState.showStreamInfoOverlay || showVisualEnhancerOverlay || showCastOverlay || showPlayerOptionsMenu || activeBottomDrawerTab != null || showChaptersDialog ||
                         shouldConfirmNextEpisodeOnEnd ||
                         uiState.postPlayMode is PostPlayMode.StillWatching ||
                         postPlayRecommendationState.isVisible ||
@@ -1768,14 +1772,9 @@ private fun PlayerScreenContent(
                     viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay)
                     showChaptersDialog = true
                 },
-                onShowCast = {
-                    castPausedPlayback = uiState.isPlaying
-                    viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
-                    if (uiState.isPlaying) {
-                        viewModel.onEvent(PlayerEvent.OnPlayPause)
-                    }
+                onOpenInfoDrawer = {
                     viewModel.hideControls()
-                    showCastOverlay = true
+                    activeBottomDrawerTab = PlayerBottomDrawerTab.INFO
                 },
                 onShowPlayerOptions = {
                     viewModel.hideControls()
@@ -2173,6 +2172,24 @@ private fun PlayerScreenContent(
                 }
             )
         }
+
+        PlayerBottomInsightDrawer(
+            activeTab = activeBottomDrawerTab,
+            title = uiState.title,
+            releaseYear = uiState.releaseYear,
+            genres = viewModel.controller.metaGenres,
+            description = uiState.description,
+            castMembers = uiState.castMembers,
+            accentColor = rememberPlayerAccentColor(uiState.backdrop?.takeIf { it.isNotBlank() } ?: uiState.pauseBackdrops.firstOrNull()),
+            onSelectTab = { activeBottomDrawerTab = it },
+            onDismiss = {
+                activeBottomDrawerTab = null
+                runCatching { containerFocusRequester.requestFocus() }
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2.5f)
+        )
 
         if (showPlayerOptionsMenu) {
             val liftActive by com.nuvio.tv.core.player.JioStbPreferences.darkSceneLiftEnabled.collectAsState()
@@ -2673,7 +2690,7 @@ private fun PlayerControlsOverlay(
     onToggleMoreActions: () -> Unit,
     onOpenInExternalPlayer: () -> Unit,
     onShowChapters: () -> Unit = {},
-    onShowCast: () -> Unit = {},
+    onOpenInfoDrawer: () -> Unit = {},
     onShowPlayerOptions: () -> Unit = {},
     onShowStreamInfo: () -> Unit,
     onShowVisualEnhancer: () -> Unit = {},
@@ -2837,12 +2854,12 @@ private fun PlayerControlsOverlay(
                         onClick = onPlayPause,
                         focusRequester = playPauseFocusRequester,
                         upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
+                        onDownKey = onOpenInfoDrawer,
                         onFocused = onResetHideTimer
                     )
                 }
 
-                // Right: All other player action buttons — no outer pill
+                // Right: All other player action buttons — Apple TV expanding icon-to-pill morph
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -2855,7 +2872,7 @@ private fun PlayerControlsOverlay(
                         accentColor = playerAccentColor,
                         onClick = onShowSubtitleDialog,
                         upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
+                        onDownKey = onOpenInfoDrawer,
                         onFocused = onResetHideTimer
                     )
 
@@ -2866,7 +2883,7 @@ private fun PlayerControlsOverlay(
                         accentColor = playerAccentColor,
                         onClick = if (!hasAudioControl && showQualityButton) onShowQualityOverlay else onShowAudioDialog,
                         upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
+                        onDownKey = onOpenInfoDrawer,
                         onFocused = onResetHideTimer
                     )
 
@@ -2884,7 +2901,7 @@ private fun PlayerControlsOverlay(
                             accentColor = playerAccentColor,
                             onClick = onShowEpisodesPanel,
                             upFocusRequester = progressUpTarget,
-                            onDownKey = onHideControls,
+                            onDownKey = onOpenInfoDrawer,
                             onFocused = onResetHideTimer
                         )
                     }
@@ -2896,7 +2913,7 @@ private fun PlayerControlsOverlay(
                             accentColor = playerAccentColor,
                             onClick = onPlayNextEpisode,
                             upFocusRequester = progressUpTarget,
-                            onDownKey = onHideControls,
+                            onDownKey = onOpenInfoDrawer,
                             onFocused = onResetHideTimer
                         )
                     }
@@ -2908,22 +2925,11 @@ private fun PlayerControlsOverlay(
                         accentColor = playerAccentColor,
                         onClick = onShowSpeedDialog,
                         upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
+                        onDownKey = onOpenInfoDrawer,
                         onFocused = onResetHideTimer
                     )
 
-                    // 6. In-player view-only Cast strip (Emby-style, pauses video in background)
-                    NuvioLegacyCircleIconButton(
-                        icon = Icons.Default.People,
-                        contentDescription = "Cast",
-                        accentColor = playerAccentColor,
-                        onClick = onShowCast,
-                        upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
-                    )
-
-                    // 7. Options menu (Aspect Ratio, Sources, Visual Enhancer, Chapters, Stream Info)
+                    // 6. Options menu (Aspect Ratio, Sources, Visual Enhancer, Chapters, Stream Info)
                     NuvioLegacyCircleIconButton(
                         icon = Icons.Default.MoreHoriz,
                         contentDescription = "Options",
@@ -2931,7 +2937,7 @@ private fun PlayerControlsOverlay(
                         focusRequester = streamInfoFocusRequester,
                         onClick = onShowPlayerOptions,
                         upFocusRequester = progressUpTarget,
-                        onDownKey = onHideControls,
+                        onDownKey = onOpenInfoDrawer,
                         onFocused = onResetHideTimer
                     )
                 }
@@ -4890,12 +4896,13 @@ private fun PlayerOptionsSheet(
                     false
                 }
             },
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.BottomEnd
     ) {
         val sheetAnimStyle = AppleTvMotion.currentStyle()
         Column(
             modifier = Modifier
-                .appleTvPopIn(key = "player_options_sheet", style = sheetAnimStyle)
+                .padding(end = 36.dp, bottom = 76.dp)
+                .appleTvAnchoredPopUp(key = "player_options_sheet", style = sheetAnimStyle)
                 .width(340.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(glass.fill)

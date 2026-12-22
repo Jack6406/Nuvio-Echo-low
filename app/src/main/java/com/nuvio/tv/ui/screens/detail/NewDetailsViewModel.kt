@@ -163,10 +163,27 @@ class NewDetailsViewModel @Inject constructor(
             _mdbListUserRating.value = runCatching { mdbListRepository.getUserRatingForMeta(meta) }.getOrNull()
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _wikiquotes.value = runCatching { fetchWikiquotes(meta.name) }.getOrDefault(emptyList())
+            val quotes = runCatching { fetchWikiquotes(meta.name) }.getOrDefault(emptyList())
+            _wikiquotes.value = quotes
+            if (quotes.isNotEmpty()) {
+                com.nuvio.tv.core.player.PlayerInsightCache.putQuotes(
+                    meta.name,
+                    quotes.map { com.nuvio.tv.core.player.PlayerInsightQuote(it.quote, it.speaker) }
+                )
+            }
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _productionFacts.value = runCatching { fetchProductionFacts(meta) }.getOrDefault(ProductionFacts())
+            val facts = runCatching { fetchProductionFacts(meta) }.getOrDefault(ProductionFacts())
+            _productionFacts.value = facts
+            val directorNames = meta.director.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            com.nuvio.tv.core.player.PlayerInsightCache.putFacts(
+                title = meta.name,
+                director = directorNames,
+                budget = facts.budget,
+                boxOffice = facts.boxOffice,
+                filmedIn = facts.filmedIn,
+                basedOn = facts.basedOn
+            )
         }
     }
 

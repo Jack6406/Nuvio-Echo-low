@@ -511,36 +511,46 @@ internal fun NewDetailsContent(
             com.nuvio.tv.ui.newlook.home.AmbientPageWash(url = backdropUrl, modifier = Modifier.fillMaxSize())
         }
         val detailsAnimStyle = AppleTvMotion.currentStyle()
-        var backdropSettled by remember(meta.id) { mutableStateOf(false) }
+        var backdropExpanded by remember(meta.id) { mutableStateOf(false) }
         LaunchedEffect(meta.id, detailsAnimStyle) {
-            backdropSettled = true
+            backdropExpanded = true
         }
-        val backdropZoomScale by animateFloatAsState(
-            targetValue = if (detailsAnimStyle == AnimationStyle.OFF || backdropSettled) 1f else 1.07f,
-            animationSpec = tween(
-                durationMillis = when (detailsAnimStyle) {
-                    AnimationStyle.OFF -> 0
-                    AnimationStyle.SNAPPY -> 320
-                    AnimationStyle.APPLE_TV_FLUID -> 650
-                },
-                easing = AppleTvMotion.DecelerateEasing
-            ),
-            label = "ndBackdropZoomSettle"
+        val expandDurationMs = when (detailsAnimStyle) {
+            AnimationStyle.OFF -> 0
+            AnimationStyle.SNAPPY -> 220
+            AnimationStyle.APPLE_TV_FLUID -> 440
+        }
+        val heroExpandScale by animateFloatAsState(
+            targetValue = if (detailsAnimStyle == AnimationStyle.OFF || backdropExpanded) 1f else 0.90f,
+            animationSpec = tween(durationMillis = expandDurationMs, easing = AppleTvMotion.DecelerateEasing),
+            label = "ndHeroExpandScale"
+        )
+        val heroExpandAlpha by animateFloatAsState(
+            targetValue = if (detailsAnimStyle == AnimationStyle.OFF || backdropExpanded) 1f else 0.25f,
+            animationSpec = tween(durationMillis = (expandDurationMs * 0.7f).toInt(), easing = AppleTvMotion.DecelerateEasing),
+            label = "ndHeroExpandAlpha"
+        )
+        val scrollRecedeScale by animateFloatAsState(
+            targetValue = if (scrolledPast && detailsAnimStyle != AnimationStyle.OFF) 0.96f else 1f,
+            animationSpec = tween(durationMillis = 360, easing = AppleTvMotion.DecelerateEasing),
+            label = "ndScrollRecedeScale"
         )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = backdropZoomScale
-                    scaleY = backdropZoomScale
+                    val combinedScale = heroExpandScale * scrollRecedeScale
+                    scaleX = combinedScale
+                    scaleY = combinedScale
+                    alpha = heroExpandAlpha
                     if (detailsAnimStyle != AnimationStyle.OFF) {
                         val rawOffset = if (listState.firstVisibleItemIndex == 0) {
                             listState.firstVisibleItemScrollOffset.toFloat()
                         } else {
-                            size.height * 0.45f
+                            size.height * 0.50f
                         }
-                        val parallaxFactor = if (detailsAnimStyle == AnimationStyle.SNAPPY) 0.22f else 0.35f
-                        translationY = -(rawOffset * parallaxFactor).coerceAtMost(size.height * 0.22f)
+                        val parallaxFactor = if (detailsAnimStyle == AnimationStyle.SNAPPY) 0.28f else 0.42f
+                        translationY = -(rawOffset * parallaxFactor).coerceAtMost(size.height * 0.26f)
                     }
                 }
         ) {
@@ -572,8 +582,8 @@ internal fun NewDetailsContent(
             tween(if (scrolledPast) 280 else 650), label = "ndScrim"
         )
         val scrollDimAlpha by animateFloatAsState(
-            if (scrolledPast && !state.isTrailerPlaying) 0.36f else 0f,
-            tween(340), label = "ndScrollDim"
+            if (scrolledPast && !state.isTrailerPlaying) 0.62f else 0f,
+            tween(360, easing = AppleTvMotion.DecelerateEasing), label = "ndScrollDim"
         )
         Box(
             Modifier

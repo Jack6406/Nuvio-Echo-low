@@ -42,7 +42,7 @@ internal class SidebarLeftGate(private val restMs: Long = REST_MS) {
     }
 
     companion object {
-        const val REST_MS = 300L
+        const val REST_MS = 140L
         const val HELD_MISSES = 2
     }
 }

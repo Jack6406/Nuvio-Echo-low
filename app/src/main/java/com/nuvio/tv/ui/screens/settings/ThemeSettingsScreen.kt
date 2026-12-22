@@ -268,6 +268,15 @@ fun ThemeSettingsContent(
                         com.nuvio.tv.core.player.JioStbPreferences.cycleAnimationStyle(calmContext)
                     }
                 )
+                val uiAccentColor by com.nuvio.tv.core.player.JioStbPreferences.uiAccentColor.collectAsStateWithLifecycle()
+                SettingsActionRow(
+                    title = "UI Accent Color",
+                    subtitle = "Accent color for Play/Resume pills, progress bars, options menus, and player controls",
+                    value = uiAccentColor.label,
+                    onClick = {
+                        com.nuvio.tv.core.player.JioStbPreferences.cycleUiAccentColor(calmContext)
+                    }
+                )
                 SettingsToggleRow(
                     title = stringResource(R.string.appearance_amoled_mode),
                     subtitle = stringResource(R.string.appearance_amoled_mode_subtitle),

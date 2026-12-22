@@ -230,7 +230,10 @@ internal fun NewLookScaffold(
 
     fun closeMenu() {
         overlayBarShown = false
-        runCatching { contentFocusRequester.requestFocus() }
+        val focusedContent = runCatching { contentFocusRequester.requestFocus() }.getOrDefault(false)
+        if (!focusedContent) {
+            runCatching { focusManager.moveFocus(FocusDirection.Right) }
+        }
     }
 
     fun click(route: String) {
@@ -378,9 +381,10 @@ internal fun NewLookScaffold(
 
         if (showMenu && !menuOnTop) {
             val shown = !hideMenu || focusState.any
+            val sidebarAnimStyle = com.nuvio.tv.ui.theme.AppleTvMotion.currentStyle()
             val reveal by animateFloatAsState(
                 targetValue = if (shown) 1f else 0f,
-                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                animationSpec = com.nuvio.tv.ui.theme.AppleTvMotion.sheetScaleSpec(sidebarAnimStyle),
                 label = "menuReveal"
             )
             if (hideMenu && reveal > 0f) {
@@ -404,8 +408,11 @@ internal fun NewLookScaffold(
                     .align(Alignment.CenterStart)
                     .width(SidebarColumn)
                     .graphicsLayer {
-                        alpha = reveal
-                        translationX = (1f - reveal) * -28.dp.toPx()
+                        alpha = reveal.coerceIn(0f, 1f)
+                        val s = 0.94f + 0.06f * reveal.coerceIn(0f, 1f)
+                        scaleX = s
+                        scaleY = s
+                        translationX = (1f - reveal) * -36.dp.toPx()
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -539,18 +546,15 @@ internal fun GlassPill(
             .onFocusChanged { onFocusChanged(it.hasFocus) }
             .focusProperties {
                 onEnter = {
-                    if (requestedFocusDirection == FocusDirection.Left) {
-                        if (!mayEnterWithLeft()) {
-                            cancelFocusChange()
-                        } else {
-                            items.getOrNull(selectedIndex)?.let { runCatching { itemFocus.getValue(it.route).requestFocus() } }
-                        }
+                    if (requestedFocusDirection == FocusDirection.Left && !mayEnterWithLeft()) {
+                        cancelFocusChange()
                     }
                 }
             }
             .focusGroup()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val currentIdx = if (focusedIndex in items.indices) focusedIndex else selectedIndex
                 when (event.key) {
                     Key.DirectionRight -> {
                         onRight()
@@ -558,12 +562,12 @@ internal fun GlassPill(
                     }
                     Key.DirectionLeft -> true
                     Key.DirectionUp -> {
-                        if (focusedIndex <= 0) onUpFromFirst()
-                        else items.getOrNull(focusedIndex - 1)?.let { runCatching { itemFocus.getValue(it.route).requestFocus() } }
+                        if (currentIdx <= 0) onUpFromFirst()
+                        else items.getOrNull(currentIdx - 1)?.let { runCatching { itemFocus.getValue(it.route).requestFocus() } }
                         true
                     }
                     Key.DirectionDown -> {
-                        items.getOrNull(focusedIndex + 1)?.let { runCatching { itemFocus.getValue(it.route).requestFocus() } }
+                        items.getOrNull(currentIdx + 1)?.let { runCatching { itemFocus.getValue(it.route).requestFocus() } }
                         true
                     }
                     else -> false

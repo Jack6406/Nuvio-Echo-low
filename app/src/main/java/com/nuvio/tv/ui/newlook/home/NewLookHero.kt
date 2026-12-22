@@ -73,6 +73,8 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.home.FeaturedTag
 import com.nuvio.tv.ui.components.TrailerPlayer
 import com.nuvio.tv.ui.newlook.hairlineRing
+import com.nuvio.tv.ui.theme.AppleTvMotion
+import com.nuvio.tv.ui.theme.appleTvStaggeredReveal
 import com.nuvio.tv.ui.screens.detail.detailGlassLens
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -284,13 +286,16 @@ internal fun HeroWindow(
         // Layout's card depth, under the text so the sheen lights the picture, not the words.
         if (!edgeToEdge && backdropShown) CardDepthOverlay(shape, com.nuvio.tv.domain.model.CardDepthSurface.FEATURED)
         if (slide != null) {
+            val heroSlideAnim = AppleTvMotion.currentStyle()
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = textStart, bottom = textBottom)
                     .width(400.dp)
             ) {
-                HeroLogo(slide)
+                Box(modifier = Modifier.appleTvStaggeredReveal(key = slide.key, stepIndex = 0, style = heroSlideAnim)) {
+                    HeroLogo(slide)
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 DetailsLine(
                     type = slide.typeLabel,

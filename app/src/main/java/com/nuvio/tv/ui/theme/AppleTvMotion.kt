@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -280,6 +281,50 @@ fun Modifier.appleTvPopIn(
     this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+        this.alpha = alpha
+    }
+}
+
+
+/**
+ * Bottom-right anchored Apple TV pop-up menu (0.86x -> 1.0x + gentle rise + fade)
+ * for floating player popovers anchored above the focused control button.
+ */
+fun Modifier.appleTvAnchoredPopUp(
+    key: Any? = Unit,
+    style: AnimationStyle
+): Modifier = composed {
+    if (style == AnimationStyle.OFF) return@composed this
+
+    var shown by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(key) {
+        shown = true
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.86f,
+        animationSpec = AppleTvMotion.sheetScaleSpec(style),
+        label = "appleTvAnchoredPopScale"
+    )
+    val risePx by animateFloatAsState(
+        targetValue = if (shown) 0f else 18f,
+        animationSpec = AppleTvMotion.sheetScaleSpec(style),
+        label = "appleTvAnchoredPopRise"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (style == AnimationStyle.SNAPPY) 110 else 190,
+            easing = FastOutSlowInEasing
+        ),
+        label = "appleTvAnchoredPopAlpha"
+    )
+
+    this.graphicsLayer {
+        transformOrigin = TransformOrigin(1f, 1f)
+        scaleX = scale
+        scaleY = scale
+        translationY = risePx
         this.alpha = alpha
     }
 }

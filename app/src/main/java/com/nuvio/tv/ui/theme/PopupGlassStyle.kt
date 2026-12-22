@@ -87,7 +87,7 @@ fun rememberPopupGlassTokens(accent: Color): PopupGlassTokens {
                     listOf(Color(0xE2161B26), Color(0xEC0B0E15), Color(0xF0080B10))
                 ),
                 border = Brush.linearGradient(
-                    listOf(accent.copy(alpha = 0.88f), Color.White.copy(alpha = 0.30f), accent.copy(alpha = 0.55f))
+                    listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.22f))
                 ),
                 primaryText = Color.White,
                 secondaryText = Color(0xFFB4BCC9),

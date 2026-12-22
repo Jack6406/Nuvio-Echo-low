@@ -6,6 +6,27 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 
+enum class UiAccentColor(val id: String, val label: String, val colorArgb: Long) {
+    PURE_WHITE("pure_white", "Pure White (Apple TV)", 0xFFFFFFFFL),
+    NETFLIX_RED("netflix_red", "Netflix Red", 0xFFE50914L),
+    MX_BLUE("mx_blue", "MX Player Blue", 0xFF1E88E5L),
+    EMBY_GREEN("emby_green", "Emby Green", 0xFF52B54BL),
+    PRIME_CYAN("prime_cyan", "Prime Cyan", 0xFF00A8E1L),
+    PLEX_GOLD("plex_gold", "Plex Gold", 0xFFE5A00DL),
+    CRUNCHYROLL_ORANGE("crunchyroll_orange", "Crunchyroll Orange", 0xFFF47521L),
+    APPLE_SILVER("apple_silver", "Apple Silver", 0xFFD6DCE5L);
+
+    fun next(): UiAccentColor {
+        val list = entries
+        return list[(list.indexOf(this) + 1) % list.size]
+    }
+
+    companion object {
+        fun fromId(raw: String?): UiAccentColor =
+            entries.firstOrNull { it.id.equals(raw, ignoreCase = true) } ?: PURE_WHITE
+    }
+}
+
 enum class AnimationStyle(val id: String, val label: String, val description: String) {
     APPLE_TV_FLUID(
         id = "apple_tv_fluid",
@@ -78,6 +99,7 @@ object JioStbPreferences {
     private const val KEY_DARK_SCENE_LIFT = "dark_scene_gamma_lift"
     private const val KEY_DEAD_LINK_AUTO_SKIP = "dead_link_auto_skip"
     private const val KEY_ANIMATION_STYLE = "ui_animation_style"
+    private const val KEY_UI_ACCENT_COLOR = "ui_accent_color"
 
     /** Allowed FUP Guard presets in GB (0 = No Limit). */
     val FUP_CAP_OPTIONS_GB: List<Int> = listOf(0, 35, 25, 15)
@@ -106,6 +128,9 @@ object JioStbPreferences {
     private val _animationStyle = MutableStateFlow(AnimationStyle.APPLE_TV_FLUID)
     val animationStyle: StateFlow<AnimationStyle> = _animationStyle.asStateFlow()
 
+    private val _uiAccentColor = MutableStateFlow(UiAccentColor.PURE_WHITE)
+    val uiAccentColor: StateFlow<UiAccentColor> = _uiAccentColor.asStateFlow()
+
     /** Session-scoped blacklist of dead/failed stream URLs or hashes so auto-skip never retries them. */
     private val sessionBlacklistedUrls = ConcurrentHashMap.newKeySet<String>()
 
@@ -119,6 +144,7 @@ object JioStbPreferences {
         _darkSceneLiftEnabled.value = prefs.getBoolean(KEY_DARK_SCENE_LIFT, false)
         _deadLinkAutoSkipEnabled.value = prefs.getBoolean(KEY_DEAD_LINK_AUTO_SKIP, true)
         _animationStyle.value = AnimationStyle.fromId(prefs.getString(KEY_ANIMATION_STYLE, null))
+        _uiAccentColor.value = UiAccentColor.fromId(prefs.getString(KEY_UI_ACCENT_COLOR, null))
         initialized = true
     }
 
@@ -133,6 +159,19 @@ object JioStbPreferences {
 
     fun cycleAnimationStyle(context: Context) {
         setAnimationStyle(context, _animationStyle.value.next())
+    }
+
+    fun setUiAccentColor(context: Context, accent: UiAccentColor) {
+        initialized = true
+        _uiAccentColor.value = accent
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_UI_ACCENT_COLOR, accent.id)
+            .apply()
+    }
+
+    fun cycleUiAccentColor(context: Context) {
+        setUiAccentColor(context, _uiAccentColor.value.next())
     }
 
     fun setStreamProfile(context: Context, profile: StreamSelectionProfile) {

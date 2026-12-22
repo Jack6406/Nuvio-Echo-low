@@ -118,7 +118,7 @@ internal fun NewLookOptionsMenu(
                         } else {
                             Color(0xD8121722)
                         }
-                        lerp(darkBase, accent.copy(alpha = 0.88f), 0.28f)
+                        darkBase
                     }
                     val adaptiveCaptionBrush = remember(adaptiveTintBase, accent) {
                         Brush.horizontalGradient(

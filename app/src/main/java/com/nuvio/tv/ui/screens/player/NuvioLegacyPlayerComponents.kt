@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,64 +131,10 @@ private val dynamicPlayerAccentCache = java.util.concurrent.ConcurrentHashMap<St
 
 @Composable
 fun rememberDynamicArtworkAccent(artworkUrl: String?): Color {
-    val context = LocalContext.current
-    var resolved by remember(artworkUrl) {
-        mutableStateOf(artworkUrl?.let { dynamicPlayerAccentCache[it] } ?: Color(0xFFCFDCE8))
-    }
-    LaunchedEffect(artworkUrl) {
-        val url = artworkUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
-        dynamicPlayerAccentCache[url]?.let {
-            resolved = it
-            return@LaunchedEffect
-        }
-        val palette = runCatching {
-            com.nuvio.tv.ui.newlook.home.sampleArtworkPalette(context, url)
-        }.getOrNull()
-        // Weight the 3 horizontal artwork bands by center dominance + brightness-balanced saturation
-        // so a small dark shadow edge cannot hijack the player/hero accent color.
-        val blendedRgb = palette?.takeIf { it.isNotEmpty() }?.let { bands ->
-            var sumR = 0f
-            var sumG = 0f
-            var sumB = 0f
-            var sumW = 0f
-            val tmp = FloatArray(3)
-            bands.forEachIndexed { idx, colorInt ->
-                android.graphics.Color.colorToHSV(colorInt or (0xFF shl 24), tmp)
-                val centerBias = if (bands.size == 3 && idx == 1) 1.45f else 1.0f
-                val lumaFactor = tmp[2].coerceIn(0.25f, 1.0f)
-                val satFactor = 0.35f + tmp[1].coerceAtMost(0.75f) * 0.85f
-                val w = centerBias * lumaFactor * satFactor
-                sumR += ((colorInt shr 16) and 0xFF) * w
-                sumG += ((colorInt shr 8) and 0xFF) * w
-                sumB += (colorInt and 0xFF) * w
-                sumW += w
-            }
-            if (sumW > 0f) {
-                android.graphics.Color.rgb(
-                    (sumR / sumW).toInt().coerceIn(0, 255),
-                    (sumG / sumW).toInt().coerceIn(0, 255),
-                    (sumB / sumW).toInt().coerceIn(0, 255)
-                )
-            } else null
-        }
-        if (blendedRgb != null) {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(blendedRgb, hsv)
-            val tuned = if (hsv[1] < 0.12f) {
-                // Monochrome / black-and-white artwork: keep a clean cool silver accent
-                Color(0xFFCFDCE8)
-            } else {
-                hsv[1] = hsv[1].coerceIn(0.28f, 0.68f)
-                hsv[2] = hsv[2].coerceIn(0.72f, 0.92f)
-                Color(android.graphics.Color.HSVToColor(hsv))
-            }
-            dynamicPlayerAccentCache[url] = tuned
-            resolved = tuned
-        } else {
-            resolved = Color(0xFFCFDCE8)
-        }
-    }
-    return resolved
+    // Dynamic artwork color extraction removed in Update 30: use the user's curated UI Accent Color
+    // from Settings -> Theme -> UI Accent Color (defaults to Pure White for crisp projector contrast).
+    val preset by com.nuvio.tv.core.player.JioStbPreferences.uiAccentColor.collectAsStateWithLifecycle()
+    return Color(preset.colorArgb)
 }
 
 fun setSavedPlayerAccentHex(context: Context, hex: String) {
@@ -643,10 +590,10 @@ fun NuvioLegacyCircleIconButton(
             shape = RoundedCornerShape(999.dp)
         ),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-            containerColor = Color(70, 70, 70, 42),
-            focusedContainerColor = Color(70, 70, 70, 76),
+            containerColor = Color(70, 70, 70, 56),
+            focusedContainerColor = accentColor,
             contentColor = Color.White.copy(alpha = 0.94f),
-            focusedContentColor = Color.White
+            focusedContentColor = if ((accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f) > 0.62f) Color(0xFF0A0C10) else Color.White
         ),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
             border = androidx.tv.material3.Border(
@@ -654,17 +601,27 @@ fun NuvioLegacyCircleIconButton(
                 shape = RoundedCornerShape(999.dp)
             ),
             focusedBorder = androidx.tv.material3.Border(
-                border = BorderStroke(1.8.dp, focusBorderColor),
+                border = BorderStroke(1.5.dp, focusBorderColor),
                 shape = RoundedCornerShape(999.dp)
             )
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f)
     ) {
+        val focusedInk = if ((accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f) > 0.62f) {
+            Color(0xFF0A0C10)
+        } else {
+            Color.White
+        }
         Row(
             modifier = Modifier
                 .height(31.dp)
-                .animateContentSize(animationSpec = tween(durationMillis = 180))
-                .padding(horizontal = if (isFocused) 10.dp else 8.dp),
+                .animateContentSize(
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = 0.80f,
+                        stiffness = 460f
+                    )
+                )
+                .padding(horizontal = if (isFocused) 12.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -672,26 +629,26 @@ fun NuvioLegacyCircleIconButton(
                 Icon(
                     painter = iconPainter,
                     contentDescription = contentDescription,
-                    tint = if (isFocused) Color.White else Color.White.copy(alpha = 0.94f),
+                    tint = if (isFocused) focusedInk else Color.White.copy(alpha = 0.94f),
                     modifier = Modifier.size(14.5.dp)
                 )
             } else {
                 Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
-                    tint = if (isFocused) Color.White else Color.White.copy(alpha = 0.94f),
+                    tint = if (isFocused) focusedInk else Color.White.copy(alpha = 0.94f),
                     modifier = Modifier.size(14.5.dp)
                 )
             }
             if (isFocused && contentDescription.isNotBlank()) {
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = contentDescription,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = Color.White,
+                    color = focusedInk,
                     maxLines = 1
                 )
             }
