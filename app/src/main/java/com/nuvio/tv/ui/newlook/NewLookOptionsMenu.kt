@@ -57,6 +57,8 @@ import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.screens.detail.ignoreHeldSelect
 import com.nuvio.tv.ui.screens.detail.ndClickable
+import com.nuvio.tv.ui.theme.AppleTvMotion
+import com.nuvio.tv.ui.theme.appleTvPopIn
 import kotlinx.coroutines.delay
 
 /** One pill in a [NewLookOptionsMenu]. A [checked] one shows a tick; a disabled one is dimmed and can't be picked. */
@@ -101,7 +103,9 @@ internal fun NewLookOptionsMenu(
                 .background(Color.Black.copy(alpha = 0.48f)),
             contentAlignment = Alignment.Center
         ) {
+            val menuAnimStyle = AppleTvMotion.currentStyle()
             Row(
+                modifier = Modifier.appleTvPopIn(key = contentKey ?: title, style = menuAnimStyle),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top
             ) {

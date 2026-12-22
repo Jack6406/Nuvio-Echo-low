@@ -13,6 +13,8 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.accentBrush
 import com.nuvio.tv.ui.newlook.glassSurface
 import com.nuvio.tv.ui.screens.detail.detailGlassLens
+import com.nuvio.tv.ui.theme.AppleTvMotion
+import com.nuvio.tv.ui.theme.appleTvPopIn
 import androidx.compose.material.icons.filled.GraphicEq
 import android.util.Log
 import android.view.KeyEvent
@@ -65,7 +67,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -1683,6 +1684,7 @@ private fun PlayerScreenContent(
             }
         }
 
+        val playerAnimStyle = AppleTvMotion.currentStyle()
         // Controls overlay
         AnimatedVisibility(
             visible = uiState.showControls && uiState.error == null &&
@@ -1697,8 +1699,8 @@ private fun PlayerScreenContent(
                 !uiState.showSpeedDialog &&
                 !postPlayRecommendationState.isVisible &&
                 uiState.postPlayMode !is PostPlayMode.StillWatching,
-            enter = fadeIn(animationSpec = tween(200)),
-            exit = fadeOut(animationSpec = tween(200))
+            enter = AppleTvMotion.osdEnter(playerAnimStyle),
+            exit = AppleTvMotion.osdExit(playerAnimStyle)
         ) {
             val context = LocalContext.current
             PlayerControlsOverlay(
@@ -1900,14 +1902,8 @@ private fun PlayerScreenContent(
         // Panel itself (slides in from right)
         AnimatedVisibility(
             visible = uiState.showEpisodesPanel && uiState.error == null,
-            enter = slideInHorizontally(
-                animationSpec = tween(220),
-                initialOffsetX = { it }
-            ),
-            exit = slideOutHorizontally(
-                animationSpec = tween(220),
-                targetOffsetX = { it }
-            )
+            enter = AppleTvMotion.drawerEnter(playerAnimStyle),
+            exit = AppleTvMotion.drawerExit(playerAnimStyle)
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 EpisodesSidePanel(
@@ -1942,14 +1938,8 @@ private fun PlayerScreenContent(
         // Sources panel (slides in from right)
         AnimatedVisibility(
             visible = uiState.showSourcesPanel && uiState.error == null,
-            enter = slideInHorizontally(
-                animationSpec = tween(220),
-                initialOffsetX = { it }
-            ),
-            exit = slideOutHorizontally(
-                animationSpec = tween(220),
-                targetOffsetX = { it }
-            )
+            enter = AppleTvMotion.drawerEnter(playerAnimStyle),
+            exit = AppleTvMotion.drawerExit(playerAnimStyle)
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val sourcesTimeline by viewModel.playbackTimeline.collectAsState()
@@ -4902,8 +4892,10 @@ private fun PlayerOptionsSheet(
             },
         contentAlignment = Alignment.Center
     ) {
+        val sheetAnimStyle = AppleTvMotion.currentStyle()
         Column(
             modifier = Modifier
+                .appleTvPopIn(key = "player_options_sheet", style = sheetAnimStyle)
                 .width(340.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(glass.fill)

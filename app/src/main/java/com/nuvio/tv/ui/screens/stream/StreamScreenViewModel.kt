@@ -524,11 +524,41 @@ class StreamScreenViewModel @Inject constructor(
                 }
                 val allStreams = rankedAddonStreams.flatMap { it.streams }
                 val availableAddons = rankedAddonStreams.map { it.addonName }
-                // Auto-select only after all addons have responded or the
-                // configured timeout has elapsed. This gives slower addons a
-                // chance to return higher-quality streams before the selector
-                // picks from whatever is available.
-                val shouldAutoSelect = !autoPlayHandledForSession && !resolvedAutoPlayTarget && isAllLoaded
+                // Early-fire Auto-Play (Sub-2-Second Pipeline): if Fast Playback Start is on and
+                // we already have a confirmed cached/instant high-scoring stream matching the
+                // user's Stream Brain profile (e.g. 4K HDR10 or 1080p Best), fire immediately
+                // without waiting for slower addons to time out.
+                val earlyCachedHit = if (
+                    !autoPlayHandledForSession &&
+                    !resolvedAutoPlayTarget &&
+                    !isAllLoaded &&
+                    betaPerformanceSettings.current.value.fastPlaybackStart &&
+                    playerSettings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL &&
+                    allStreams.isNotEmpty()
+                ) {
+                    val activeProfile = com.nuvio.tv.core.player.JioStbPreferences.streamProfile.value
+                    val hasInstantHeroStream = allStreams.any { s ->
+                        val u = s.url
+                        if (u.isNullOrBlank() || s.isTorrent()) return@any false
+                        if (com.nuvio.tv.core.player.JioStbPreferences.isBlacklistedForSession(u)) return@any false
+                        if (s.debridCacheStatus?.state == StreamDebridCacheState.NOT_CACHED) return@any false
+                        val meta = "${s.name.orEmpty()} ${s.title.orEmpty()} ${s.description.orEmpty()}".lowercase()
+                        val isCached = s.debridCacheStatus?.state == StreamDebridCacheState.CACHED ||
+                            meta.contains("⚡") || meta.contains("[tb+") || meta.contains("tb+") || meta.contains("cached")
+                        if (!isCached) return@any false
+                        when (activeProfile) {
+                            com.nuvio.tv.core.player.StreamSelectionProfile.BEST_1080P -> meta.contains("1080p")
+                            else -> (meta.contains("2160p") || meta.contains("4k") || meta.contains("uhd")) &&
+                                (meta.contains("hdr10") || meta.contains("hdr"))
+                        }
+                    }
+                    hasInstantHeroStream
+                } else {
+                    false
+                }
+
+                // Auto-select after all addons respond OR immediately on an early high-scoring cached hit.
+                val shouldAutoSelect = !autoPlayHandledForSession && !resolvedAutoPlayTarget && (isAllLoaded || earlyCachedHit)
                 val selectedAutoPlayStream = if (!shouldAutoSelect) {
                     null
                 } else {
@@ -560,7 +590,15 @@ class StreamScreenViewModel @Inject constructor(
                 }
                 if (selectedAutoPlayStream != null) {
                     resolvedAutoPlayTarget = true
-                    logAutoPlayPick("selector", selectedAutoPlayStream, persistedBingeGroup)
+                    playbackConnectionPrewarmer.prewarm(
+                        selectedAutoPlayStream.url,
+                        selectedAutoPlayStream.behaviorHints?.proxyHeaders?.request
+                    )
+                    logAutoPlayPick(
+                        if (earlyCachedHit && !isAllLoaded) "early_cached_4k" else "selector",
+                        selectedAutoPlayStream,
+                        persistedBingeGroup
+                    )
                 }
 
                 val currentFilter = _uiState.value.selectedAddonFilter

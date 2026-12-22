@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.player
 
 import android.content.Context
+import com.nuvio.tv.core.runtime.DeviceMemoryTier
 import com.nuvio.tv.data.local.BetaPerformanceSettings
 import com.nuvio.tv.data.local.BetaPerformanceSettingsDataStore
 import dagger.hilt.EntryPoint
@@ -28,14 +29,23 @@ object BetaFeatures {
 }
 
 /**
- * "Fast playback start": begin playing once [START_BUFFER_MS] of media is buffered instead of
- * the player's usual 2.5–5s.
+ * "Fast playback start" (Sub-2-Second Pipeline):
+ * Begins playing once 500 ms of media is buffered on 2 GB+ devices (or 1,000 ms on 1 GB sticks)
+ * instead of the player's usual 2.5–5s, while preserving full 75 MB target buffer & 20s back-buffer.
  */
 object FastPlaybackStart {
-    const val START_BUFFER_MS = 1_500
+    const val START_BUFFER_MS = 500
+    const val START_BUFFER_LOW_RAM_MS = 1_000
 
     fun isEnabled(context: Context): Boolean = BetaFeatures.settings(context).fastPlaybackStart
 
+    fun effectiveStartBufferMs(): Int =
+        if (DeviceMemoryTier.isFireStick1GbMode) START_BUFFER_LOW_RAM_MS else START_BUFFER_MS
+
     fun startBufferMs(context: Context?, configuredMs: Int): Int =
-        if (context != null && isEnabled(context)) configuredMs.coerceAtMost(START_BUFFER_MS) else configuredMs
+        if (context != null && isEnabled(context)) {
+            configuredMs.coerceAtMost(effectiveStartBufferMs())
+        } else {
+            configuredMs
+        }
 }

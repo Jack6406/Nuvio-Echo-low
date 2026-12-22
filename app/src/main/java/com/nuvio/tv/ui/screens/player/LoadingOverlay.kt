@@ -2,6 +2,8 @@ package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.ui.theme.NuvioMotion
 
+import com.nuvio.tv.core.player.AnimationStyle
+import com.nuvio.tv.ui.theme.AppleTvMotion
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.animation.AnimatedVisibility
@@ -65,10 +67,21 @@ fun LoadingOverlay(
     var logoLoadFailed by remember(logoUrl) { mutableStateOf(false) }
     val showLogo = !logoUrl.isNullOrBlank() && !logoLoadFailed
 
+    val animStyle = AppleTvMotion.currentStyle()
+    val curtainEnterMs = when (animStyle) {
+        AnimationStyle.OFF -> 0
+        AnimationStyle.SNAPPY -> 140
+        AnimationStyle.APPLE_TV_FLUID -> 240
+    }
+    val curtainExitMs = when (animStyle) {
+        AnimationStyle.OFF -> 0
+        AnimationStyle.SNAPPY -> 180
+        AnimationStyle.APPLE_TV_FLUID -> 360
+    }
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(250)),
-        exit = fadeOut(animationSpec = tween(200)),
+        enter = fadeIn(animationSpec = tween(curtainEnterMs, easing = AppleTvMotion.DecelerateEasing)),
+        exit = fadeOut(animationSpec = tween(curtainExitMs, easing = AppleTvMotion.DecelerateEasing)),
         modifier = modifier
     ) {
         val context = LocalContext.current

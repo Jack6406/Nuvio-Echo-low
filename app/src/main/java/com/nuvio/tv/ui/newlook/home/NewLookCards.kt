@@ -46,7 +46,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.nuvio.tv.ui.theme.AppleTvMotion
+import com.nuvio.tv.ui.theme.appleTvCardSheen
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -109,7 +113,19 @@ internal fun NewLookCard(
     val shape = RoundedCornerShape(radius)
     val ring = CoolSilverFocusRing
     val quiet = com.nuvio.tv.ui.newlook.LocalQuietFocus.current
+    val animStyle = AppleTvMotion.currentStyle()
     var isFocused by remember { mutableStateOf(false) }
+    var isSelectPressed by remember { mutableStateOf(false) }
+    val targetCardScale = when {
+        isSelectPressed && isFocused -> AppleTvMotion.pressedBounceScale(animStyle)
+        isFocused -> AppleTvMotion.focusLiftScale(animStyle)
+        else -> 1.0f
+    }
+    val animatedCardScale by animateFloatAsState(
+        targetValue = targetCardScale,
+        animationSpec = AppleTvMotion.focusScaleSpec(animStyle),
+        label = "newLookCardSpringScale"
+    )
     // Whether the card's artwork is in (see [Artwork]; every card with depth draws its picture through it).
     val artwork = remember { mutableStateOf(false) }
     Card(
@@ -117,6 +133,21 @@ internal fun NewLookCard(
         onLongClick = onLongClick,
         modifier = modifier
             .then(if (width != null) Modifier.size(width, height) else Modifier.height(height))
+            .graphicsLayer {
+                scaleX = animatedCardScale
+                scaleY = animatedCardScale
+            }
+            .onPreviewKeyEvent { keyEvent ->
+                val native = keyEvent.nativeKeyEvent
+                val isSelect = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                    native.keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
+                    native.keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
+                if (isSelect) {
+                    if (native.action == AndroidKeyEvent.ACTION_DOWN) isSelectPressed = true
+                    else if (native.action == AndroidKeyEvent.ACTION_UP) isSelectPressed = false
+                }
+                false
+            }
             .pointerInput(onClick, onLongClick) {
                 detectTapGestures(
                     onTap = { onClick() },
@@ -125,14 +156,15 @@ internal fun NewLookCard(
             }
             .onFocusChanged {
                 isFocused = it.isFocused
+                if (!it.isFocused) isSelectPressed = false
                 onFocusChanged(it.isFocused)
             },
         shape = CardDefaults.shape(shape),
         // Clear, not grey: while a row slides, a card whose artwork is still loading showed as a dark box for a frame
         // or two before its picture came in. Now the artwork just fades in where the card is.
         colors = CardDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
-        // Crisp 2.dp Cool-Silver focus ring with a subtle lift strictly on the focused card.
-        scale = CardDefaults.scale(focusedScale = QUIET_FOCUS_LIFT, pressedScale = 0.98f),
+        // Spring lift & press bounce are handled smoothly on graphicsLayer above.
+        scale = CardDefaults.scale(focusedScale = 1.0f, pressedScale = 1.0f),
         border = CardDefaults.border(
             border = Border.None,
             focusedBorder = Border(BorderStroke(2.dp, ring), shape = shape),
@@ -140,7 +172,7 @@ internal fun NewLookCard(
         ),
         glow = if (quiet) CardDefaults.glow(focusedGlow = QuietFocusShadow, pressedGlow = QuietFocusShadow) else CardDefaults.glow()
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().appleTvCardSheen(isFocused = isFocused, style = animStyle)) {
             androidx.compose.runtime.CompositionLocalProvider(LocalArtworkShown provides artwork) { content() }
             // Only apply depth edge sheen on the focused card so unfocused cards stay clean without thin white outlines.
             if (depth != null && artwork.value && isFocused) CardDepthOverlay(shape, depth)

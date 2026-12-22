@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
+import com.nuvio.tv.ui.theme.AppleTvMotion
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,10 +41,11 @@ internal fun PlayerOverlayScaffold(
     topEndContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val animStyle = AppleTvMotion.currentStyle()
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(250)),
-        exit = fadeOut(animationSpec = tween(200)),
+        enter = AppleTvMotion.drawerEnter(animStyle),
+        exit = AppleTvMotion.drawerExit(animStyle),
         modifier = modifier
     ) {
         val focusRequester = remember { FocusRequester() }

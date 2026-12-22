@@ -20,16 +20,17 @@ import javax.inject.Singleton
 
 private const val TAG = "PlaybackPrewarm"
 private const val RECENTLY_WARMED_MS = 60_000L
-private const val FOCUS_DWELL_MS = 400L
+private const val REDIRECT_CACHE_TTL_MS = 180_000L
+private const val FOCUS_DWELL_MS = 320L
 private const val PREWARM_CALL_TIMEOUT_S = 6L
 
 /**
- * Opens the connection to a stream's server before the player asks for it.
+ * Opens the connection to a stream's server before the player asks for it AND caches the final
+ * post-302 redirect CDN URL so ExoPlayer skips redirect round-trips on Frame 1.
  *
  * The player's HTTP data source draws from [PlayerPlaybackNetworking]'s shared connection pool,
- * so a tiny ranged request made here (DNS, TLS handshake, addon redirect hops) leaves a warm,
- * already-redirected connection that the player's first read reuses. Started when a stream is
- * chosen, it overlaps with player start-up instead of happening after it.
+ * so a tiny ranged request made here (DNS, TLS handshake, addon/debrid 302 redirect hops) leaves
+ * a warm, already-redirected connection that the player's first read reuses immediately.
  */
 @Singleton
 class PlaybackConnectionPrewarmer @Inject constructor(
@@ -39,7 +40,30 @@ class PlaybackConnectionPrewarmer @Inject constructor(
     private val recentlyWarmed = ConcurrentHashMap<String, Long>()
     private var pendingFocusPrewarm: Job? = null
 
-    /** Warm [url] now (the stream was chosen, playback is about to start). */
+    private data class ResolvedRedirectEntry(
+        val finalUrl: String,
+        val resolvedAtMs: Long
+    )
+
+    companion object {
+        private val resolvedRedirects = ConcurrentHashMap<String, ResolvedRedirectEntry>()
+
+        /**
+         * Returns the pre-resolved final CDN URL (post-302 redirect) if [originalUrl] was warmed
+         * recently, otherwise returns [originalUrl] unchanged.
+         */
+        fun lookupPrewarmedUrl(originalUrl: String): String {
+            val entry = resolvedRedirects[originalUrl] ?: return originalUrl
+            val age = SystemClock.elapsedRealtime() - entry.resolvedAtMs
+            if (age > REDIRECT_CACHE_TTL_MS) {
+                resolvedRedirects.remove(originalUrl)
+                return originalUrl
+            }
+            return entry.finalUrl
+        }
+    }
+
+    /** Warm [url] now (the stream was chosen or speculatively prefetched, playback is about to start). */
     fun prewarm(url: String?, headers: Map<String, String>?) {
         if (!betaSettings.current.value.fastPlaybackStart) return
         val target = url?.takeIf { it.isHttpUrl() } ?: return
@@ -80,6 +104,14 @@ class PlaybackConnectionPrewarmer @Inject constructor(
                 header("Range", "bytes=0-0")
             }.build()
             client.newCall(request).execute().use { response ->
+                val finalUrl = response.request.url.toString()
+                if (response.isSuccessful && finalUrl.isHttpUrl() && finalUrl != url) {
+                    if (resolvedRedirects.size > 64) resolvedRedirects.clear()
+                    resolvedRedirects[url] = ResolvedRedirectEntry(
+                        finalUrl = finalUrl,
+                        resolvedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
                 // Drain a short ranged body so the connection returns to the pool. A server
                 // that ignores Range would start sending the whole file; that one is just closed.
                 val body = response.body

@@ -117,7 +117,16 @@ private suspend fun PlayerRuntimeController.resolveCurrentStreamMimeType(
         )
         return
     }
-    currentStreamMimeType = PlayerMediaSourceFactory.probeMimeType(
+    val knownExtensionSource = (currentFilename ?: url).substringBefore('?').lowercase()
+    val fastKnownMime = when {
+        knownExtensionSource.endsWith(".mkv") -> MimeTypes.VIDEO_MATROSKA
+        knownExtensionSource.endsWith(".mp4") || knownExtensionSource.endsWith(".m4v") -> MimeTypes.VIDEO_MP4
+        knownExtensionSource.endsWith(".webm") -> MimeTypes.VIDEO_WEBM
+        knownExtensionSource.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+        knownExtensionSource.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
+        else -> null
+    }
+    currentStreamMimeType = fastKnownMime ?: PlayerMediaSourceFactory.probeMimeType(
         url = url,
         headers = headers,
         filename = currentFilename,
@@ -366,13 +375,17 @@ internal fun PlayerRuntimeController.initializePlayer(
                 currentFilename,
                 currentStreamDescription
             ).joinToString(" ").lowercase()
-            val mightBeDolbyVisionStream = streamMetaText.isEmpty() ||
+            val explicitlyHdr10Only = (streamMetaText.contains("hdr10") || streamMetaText.contains("hdr10+")) &&
+                !streamMetaText.contains("dolby vision") &&
+                !streamMetaText.contains("dovi") &&
+                !Regex("\\bdv\\b").containsMatchIn(streamMetaText)
+            val mightBeDolbyVisionStream = !explicitlyHdr10Only && (streamMetaText.isEmpty() ||
                 streamMetaText.contains("dv") ||
                 streamMetaText.contains("dovi") ||
                 streamMetaText.contains("dolby") ||
                 streamMetaText.contains("2160") ||
                 streamMetaText.contains("4k") ||
-                (!streamMetaText.contains("1080p") && !streamMetaText.contains("720p") && !streamMetaText.contains("h264") && !streamMetaText.contains("x264"))
+                (!streamMetaText.contains("1080p") && !streamMetaText.contains("720p") && !streamMetaText.contains("h264") && !streamMetaText.contains("x264")))
             val lowRamBlocksAutoDv7 = com.nuvio.tv.core.runtime.DeviceMemoryTier.isFireStick1GbMode &&
                 playerSettings.dv7HandlingMode == Dv7HandlingMode.AUTO
             val dv7ToDv81SettingActive = effectiveDv7Mode == Dv7HandlingMode.DV81_LIBDOVI &&
@@ -593,7 +606,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             setBufferDurationsMs(
                                 DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                                 DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                                com.nuvio.tv.core.player.FastPlaybackStart.START_BUFFER_MS,
+                                com.nuvio.tv.core.player.FastPlaybackStart.effectiveStartBufferMs(),
                                 DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
                             )
                         }
@@ -1019,8 +1032,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                     .build()
             }
 
+            val hadExistingPlayer = _exoPlayer != null
             disposeExoPlayerBeforeRebuild()
-            delay(PLAYER_REBUILD_SETTLE_DELAY_MS)
+            if (hadExistingPlayer) {
+                delay(PLAYER_REBUILD_SETTLE_DELAY_MS)
+            }
 
             _exoPlayer = if (useLibass) {
                 val playerDataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers)
@@ -1090,9 +1106,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         "bufferEngine=${playerSettings.bufferEngineEnabled} parallel=${mediaSourceFactory.useParallelConnections} " +
                         "vodCache=${mediaSourceFactory.vodCacheEnabled} tunneling=${playerSettings.effectiveTunnelingEnabled}"
                 )
+                val effectiveStartUrl = com.nuvio.tv.core.player.PlaybackConnectionPrewarmer.lookupPrewarmedUrl(url)
                 val initialMediaSource = mediaSourceFactory.createMediaSource(
                     context = context,
-                    url = url,
+                    url = effectiveStartUrl,
                     headers = headers,
                     subtitleConfigurations = startupSubtitleConfigurations,
                     subtitleRoutes = subtitleRoutes(startupSubtitlePreparation.attachedSubtitles),

@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.tv.ui.theme.AppleTvMotion
+import com.nuvio.tv.ui.theme.appleTvCardSheen
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
@@ -386,13 +388,18 @@ fun ContentCard(
                     shape = cardShape
                 )
             ),
-            scale = CardDefaults.scale(focusedScale = posterCardStyle.focusedScale)
+            scale = CardDefaults.scale(
+                focusedScale = AppleTvMotion.focusLiftScale(AppleTvMotion.currentStyle()),
+                pressedScale = AppleTvMotion.pressedBounceScale(AppleTvMotion.currentStyle())
+            )
         ) {
+            val cardAnimStyle = AppleTvMotion.currentStyle()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(baseCardHeight)
                     .clip(cardShape)
+                    .appleTvCardSheen(isFocused = isFocused, style = cardAnimStyle)
                     .nuvioCardDepth(
                         shape = cardShape,
                         surface = CardDepthSurface.POSTERS,

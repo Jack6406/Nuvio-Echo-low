@@ -259,6 +259,15 @@ fun ThemeSettingsContent(
                         )
                     }
                 )
+                val animationStyle by com.nuvio.tv.core.player.JioStbPreferences.animationStyle.collectAsStateWithLifecycle()
+                SettingsActionRow(
+                    title = "Animation Style",
+                    subtitle = animationStyle.description,
+                    value = animationStyle.label,
+                    onClick = {
+                        com.nuvio.tv.core.player.JioStbPreferences.cycleAnimationStyle(calmContext)
+                    }
+                )
                 SettingsToggleRow(
                     title = stringResource(R.string.appearance_amoled_mode),
                     subtitle = stringResource(R.string.appearance_amoled_mode_subtitle),

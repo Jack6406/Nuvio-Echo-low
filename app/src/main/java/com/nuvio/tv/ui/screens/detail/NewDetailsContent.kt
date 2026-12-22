@@ -121,7 +121,10 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.TraktCommentReview
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.ImdbRatingSourceLabel
+import com.nuvio.tv.core.player.AnimationStyle
+import com.nuvio.tv.ui.theme.AppleTvMotion
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.theme.appleTvStaggeredReveal
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import com.nuvio.tv.ui.util.rememberLongPressKeyTracker
 import kotlinx.coroutines.delay
@@ -507,6 +510,40 @@ internal fun NewDetailsContent(
         if (LocalDetailsAmbient.current) {
             com.nuvio.tv.ui.newlook.home.AmbientPageWash(url = backdropUrl, modifier = Modifier.fillMaxSize())
         }
+        val detailsAnimStyle = AppleTvMotion.currentStyle()
+        var backdropSettled by remember(meta.id) { mutableStateOf(false) }
+        LaunchedEffect(meta.id, detailsAnimStyle) {
+            backdropSettled = true
+        }
+        val backdropZoomScale by animateFloatAsState(
+            targetValue = if (detailsAnimStyle == AnimationStyle.OFF || backdropSettled) 1f else 1.07f,
+            animationSpec = tween(
+                durationMillis = when (detailsAnimStyle) {
+                    AnimationStyle.OFF -> 0
+                    AnimationStyle.SNAPPY -> 320
+                    AnimationStyle.APPLE_TV_FLUID -> 650
+                },
+                easing = AppleTvMotion.DecelerateEasing
+            ),
+            label = "ndBackdropZoomSettle"
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = backdropZoomScale
+                    scaleY = backdropZoomScale
+                    if (detailsAnimStyle != AnimationStyle.OFF) {
+                        val rawOffset = if (listState.firstVisibleItemIndex == 0) {
+                            listState.firstVisibleItemScrollOffset.toFloat()
+                        } else {
+                            size.height * 0.45f
+                        }
+                        val parallaxFactor = if (detailsAnimStyle == AnimationStyle.SNAPPY) 0.22f else 0.35f
+                        translationY = -(rawOffset * parallaxFactor).coerceAtMost(size.height * 0.22f)
+                    }
+                }
+        ) {
         BackdropLayer(
             backdropRequest = backdropRequest,
             heroBackdropRequest = seedRequest,
@@ -528,6 +565,7 @@ internal fun NewDetailsContent(
             pauseBackgroundTrailer = !playFocused,
             onBackgroundTrailerShowing = { trailerShowing = it }
         )
+        }
         // Hero bottom-left gradient scrim + balanced scroll-down veil so backdrop stays visible behind crisp text.
         val scrimAlpha by animateFloatAsState(
             if (state.isTrailerPlaying || scrolledPast || immersive) 0f else 0.85f,
@@ -667,6 +705,7 @@ internal fun NewDetailsContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .appleTvStaggeredReveal(key = meta.id, stepIndex = 3, style = detailsAnimStyle)
                             .ndClickable(onFocusChanged = { ratingsFocused = it }, onClick = {})
                     ) {
                         NdRatingsScorecardSection(
@@ -1016,7 +1055,10 @@ private fun NdHero(
             .onFocusChanged { if (it.hasFocus) onFocusedInHero() },
         contentAlignment = Alignment.BottomStart
     ) {
+        val heroAnimStyle = AppleTvMotion.currentStyle()
         Column(modifier = Modifier.fillMaxWidth(0.62f)) {
+            Box(modifier = Modifier.appleTvStaggeredReveal(key = meta.id, stepIndex = 0, style = heroAnimStyle)) {
+            Column {
             if (!meta.logo.isNullOrBlank() && !logoFailed) {
                 AsyncImage(
                     model = remember(meta.logo) { ImageRequest.Builder(context).data(meta.logo).crossfade(true).build() },
@@ -1039,12 +1081,20 @@ private fun NdHero(
                 Spacer(Modifier.height(12.dp))
             }
 
+            }
+            }
+
             var playBtnFocused by remember { mutableStateOf(false) }
-            val playScale by animateFloatAsState(if (playBtnFocused) 1.05f else 1f, tween(140), label = "ndPlayScale")
+            val playScale by animateFloatAsState(
+                targetValue = if (playBtnFocused) AppleTvMotion.focusLiftScale(heroAnimStyle) else 1f,
+                animationSpec = AppleTvMotion.focusScaleSpec(heroAnimStyle),
+                label = "ndPlayScale"
+            )
             val holding = state.bins.filter { it.id in state.titleBinIds }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
+                    modifier = Modifier.appleTvStaggeredReveal(key = meta.id, stepIndex = 1, style = heroAnimStyle),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -1202,6 +1252,7 @@ private fun NdHero(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .appleTvStaggeredReveal(key = meta.id, stepIndex = 2, style = heroAnimStyle)
                             .animateContentSize(animationSpec = tween(180))
                             .focusRequester(synopsisFocus)
                             .focusProperties {

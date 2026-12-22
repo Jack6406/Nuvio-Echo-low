@@ -6,6 +6,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 
+enum class AnimationStyle(val id: String, val label: String, val description: String) {
+    APPLE_TV_FLUID(
+        id = "apple_tv_fluid",
+        label = "Apple TV Fluid",
+        description = "Critically damped springs, backdrop parallax, and subtle glass sheen"
+    ),
+    SNAPPY(
+        id = "snappy",
+        label = "Snappy",
+        description = "Faster, tighter motion with reduced travel distance"
+    ),
+    OFF(
+        id = "off",
+        label = "Off",
+        description = "Instant transitions with motion effects disabled"
+    );
+
+    fun next(): AnimationStyle = when (this) {
+        APPLE_TV_FLUID -> SNAPPY
+        SNAPPY -> OFF
+        OFF -> APPLE_TV_FLUID
+    }
+
+    companion object {
+        fun fromId(raw: String?): AnimationStyle =
+            entries.firstOrNull { it.id.equals(raw, ignoreCase = true) } ?: APPLE_TV_FLUID
+    }
+}
+
 enum class StreamSelectionProfile(val id: String, val label: String, val description: String) {
     BEST_4K_HDR10(
         id = "best_4k_hdr10",
@@ -38,7 +67,7 @@ enum class StreamSelectionProfile(val id: String, val label: String, val descrip
 /**
  * Lightweight persistent store for Jio STB + XGIMI Elfin Flip projector preferences
  * (Stream Brain profile, FUP Guard size cap, Projector Color-Calm UI, Minimal Stats Pill,
- * Dark-Scene Gamma Lift, Dead-Link Session Blacklist).
+ * Dark-Scene Gamma Lift, Dead-Link Session Blacklist, Animation Style).
  */
 object JioStbPreferences {
     private const val PREFS_NAME = "nuvio_jio_stb_prefs"
@@ -48,6 +77,7 @@ object JioStbPreferences {
     private const val KEY_MINIMAL_STATS_PILL = "minimal_stats_pill_enabled"
     private const val KEY_DARK_SCENE_LIFT = "dark_scene_gamma_lift"
     private const val KEY_DEAD_LINK_AUTO_SKIP = "dead_link_auto_skip"
+    private const val KEY_ANIMATION_STYLE = "ui_animation_style"
 
     /** Allowed FUP Guard presets in GB (0 = No Limit). */
     val FUP_CAP_OPTIONS_GB: List<Int> = listOf(0, 35, 25, 15)
@@ -73,6 +103,9 @@ object JioStbPreferences {
     private val _deadLinkAutoSkipEnabled = MutableStateFlow(true)
     val deadLinkAutoSkipEnabled: StateFlow<Boolean> = _deadLinkAutoSkipEnabled.asStateFlow()
 
+    private val _animationStyle = MutableStateFlow(AnimationStyle.APPLE_TV_FLUID)
+    val animationStyle: StateFlow<AnimationStyle> = _animationStyle.asStateFlow()
+
     /** Session-scoped blacklist of dead/failed stream URLs or hashes so auto-skip never retries them. */
     private val sessionBlacklistedUrls = ConcurrentHashMap.newKeySet<String>()
 
@@ -85,7 +118,21 @@ object JioStbPreferences {
         _minimalStatsPillEnabled.value = prefs.getBoolean(KEY_MINIMAL_STATS_PILL, true)
         _darkSceneLiftEnabled.value = prefs.getBoolean(KEY_DARK_SCENE_LIFT, false)
         _deadLinkAutoSkipEnabled.value = prefs.getBoolean(KEY_DEAD_LINK_AUTO_SKIP, true)
+        _animationStyle.value = AnimationStyle.fromId(prefs.getString(KEY_ANIMATION_STYLE, null))
         initialized = true
+    }
+
+    fun setAnimationStyle(context: Context, style: AnimationStyle) {
+        initialized = true
+        _animationStyle.value = style
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ANIMATION_STYLE, style.id)
+            .apply()
+    }
+
+    fun cycleAnimationStyle(context: Context) {
+        setAnimationStyle(context, _animationStyle.value.next())
     }
 
     fun setStreamProfile(context: Context, profile: StreamSelectionProfile) {
